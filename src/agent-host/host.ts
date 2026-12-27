@@ -691,7 +691,7 @@ import { mainPausedCheck } from './host/main-paused'
 import { McpProblems } from './host/mcp-problems'
 import { sessionOwnMcp } from './host/session-own-mcp'
 import { SessionSkills } from './host/session-skills'
-import { projectOwnSkills } from './project-skills'
+import { projectSkillHandlers } from './host/project-skill-collections'
 import { type HostOptions, harnessesFolder } from './host/options'
 import {
   createProviderRunsGate,
@@ -11496,12 +11496,11 @@ export class AgentHost {
       'projects.updateWorktreeSettings': ({ path, changes }) =>
         projects.updateWorktreeSettings(projects.match(path).path, changes),
       'projects.mcp': ({ path }) => sessions.inspectProjectMcp(projects.match(path).path),
-      'projects.skills': async ({ path }) => ({
-        skills: await projectOwnSkills(
-          projects.match(path).path,
-          this.options.homeDir ?? os.homedir(),
-        ),
-      }),
+      ...projectSkillHandlers(
+        projects,
+        this.options.homeDir ?? os.homedir(),
+        this.options.userDataPath,
+      ),
       'paths.complete': ({ path }) =>
         completePath(path, this.options.platform, this.options.homeDir ?? os.homedir()),
       'paths.drives': () => listDrives(this.options.platform),

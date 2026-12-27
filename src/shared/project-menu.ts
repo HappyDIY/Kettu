@@ -43,6 +43,7 @@ export type ProjectMenuItem =
   | 'importSessions'
   | 'archiveFinished'
   | 'showArchived'
+  | 'manageSkills'
   | 'settings'
   | 'changeFolder'
   | 'archive'
@@ -69,6 +70,7 @@ export interface ProjectMenuContext {
   gone: boolean
   /** Whether the project's remote host is offline / unreachable. */
   away: boolean
+  canManageSkills?: boolean
   /** Whether the project's host is of a version that can change its folder; true when left out. */
   canChangeFolder?: boolean
 }
@@ -83,7 +85,13 @@ export function projectMenuGroups(ctx: ProjectMenuContext): ProjectMenuItem[][] 
     [...(ctx.canPin ? (['pin'] as const) : []), ...(ctx.canGroup ? (['group'] as const) : [])],
     ['openWith', 'importSessions'],
     [...((ctx.finishedCount ?? 0) > 0 ? (['archiveFinished'] as const) : []), 'showArchived'],
-    ['settings', 'changeFolder', ...(ctx.canArchive ? (['archive'] as const) : []), 'remove'],
+    [
+      ...(ctx.canManageSkills ? (['manageSkills'] as const) : []),
+      'settings',
+      'changeFolder',
+      ...(ctx.canArchive ? (['archive'] as const) : []),
+      'remove',
+    ],
   ]
   return groups.filter((group) => group.length > 0)
 }
@@ -119,6 +127,7 @@ export function isProjectMenuItemDisabled(
       return false
     case 'newSession':
     case 'newRoutine':
+    case 'manageSkills':
     case 'importSessions':
     case 'openInTerminal':
     case 'showInFileManager':

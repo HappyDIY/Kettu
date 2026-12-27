@@ -680,6 +680,14 @@ export function projectsValidators(
     },
     'projects.mcp': folder,
     'projects.skills': folder,
+    'projects.skillCollections': folder,
+    'projects.applySkillCollections': (params) => {
+      const o = fields(params)
+      if (!Array.isArray(o.ids) || o.ids.length > 1000)
+        throw invalidParams('Invalid collection IDs')
+      const ids = o.ids.map((id: unknown) => string({ id }, 'id', ID_CHARS))
+      return { path: absolutePath(o, 'path', platform), ids, revision: string(o, 'revision', 64) }
+    },
     'paths.complete': (params) => {
       const value = string(fields(params), 'path', PATH_CHARS)
       if (value.includes('\0')) throw invalidParams('path contains a NUL character')

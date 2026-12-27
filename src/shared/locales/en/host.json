@@ -1,4 +1,10 @@
 {
+  "skillCollections": {
+    "missing": "Skills Manager library not found. Check ~/.skills-manager/skills and refresh.",
+    "invalid": "Invalid or incompatible Skills Manager metadata. Kettu supports version 1.",
+    "unsafe": "Cannot safely manage links here. Check the project path and make sure .agents and skills are ordinary directories.",
+    "changed": "The collections or project links changed. Refresh and review the changes again."
+  },
   "session": {
     "status": {
       "starting": "starting",

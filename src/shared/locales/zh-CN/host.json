@@ -1,4 +1,10 @@
 {
+  "skillCollections": {
+    "missing": "未找到 Skills Manager 库。请检查 ~/.skills-manager/skills 后刷新。",
+    "invalid": "Skills Manager 元数据损坏或版本不兼容。Kettu 当前支持 v1 格式。",
+    "unsafe": "无法安全管理链接。请检查项目路径，并确保 .agents 和 skills 都是普通目录。",
+    "changed": "集合或项目链接已变化，请刷新后重新确认。"
+  },
   "session": {
     "status": {
       "starting": "正在启动",

@@ -220,6 +220,8 @@ export const HOST_REQUEST_LIMITS: Readonly<Record<HostMethod, number | null>> = 
   'projects.updateWorktreeSettings': HOST_MS,
   'projects.mcp': HOST_MS,
   'projects.skills': HOST_MS,
+  'projects.skillCollections': HOST_MS,
+  'projects.applySkillCollections': AGENT_MS,
   'paths.complete': HOST_MS,
   'paths.drives': HOST_MS,
   'paths.places': HOST_MS,

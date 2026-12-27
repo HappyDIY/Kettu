@@ -1,4 +1,31 @@
 {
+  "skillManager": {
+    "title": "Manage skills",
+    "selected": "Selected",
+    "removed": "Removed from Skills Manager. Deselect to unlink.",
+    "progress": "{{linked}} of {{total}} linked",
+    "warning": "Needs attention",
+    "hide": "Hide skills",
+    "show": "Show skills",
+    "status": {
+      "missing": "Not linked",
+      "linked": "Linked",
+      "conflict": "Name conflict",
+      "disabled": "Disabled",
+      "unavailable": "Source unavailable"
+    },
+    "hint": "Select collections from Skills Manager. Links follow source file edits. Apply again to sync membership changes.",
+    "refresh": "Refresh",
+    "result": "Added {{added}}, removed {{removed}}, skipped {{skipped}}, failed {{failed}}.",
+    "empty": "No collections in Skills Manager",
+    "preview": "Add {{added}} · Remove {{removed}} · Skip {{skipped}}",
+    "unlink": "Links to remove · {{names}}",
+    "skip": "Conflicting or unavailable skills · {{names}}",
+    "done": "Done",
+    "cancel": "Cancel",
+    "applying": "Applying…",
+    "apply": "Apply changes"
+  },
   "sessionChange": {
     "archive": {
       "running": "Archiving…",

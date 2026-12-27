@@ -8,6 +8,7 @@ import { buildProjectMcpSummary } from '@shared/project-mcp-view'
 import { buildProjectSkillSummary, type ProjectOwnSkill } from '@shared/project-skill-view'
 import { errorCode, errorMessage } from '@renderer/lib/host'
 import { hostOfPath, hostPath } from '@renderer/lib/host-paths'
+import { useProjectSkillManager } from '@renderer/stores/project-skill-manager'
 import { useHostScope } from '@renderer/stores/host-scope'
 import { subscribeProjectConfigConsentsChanged } from '@renderer/stores/project-config-events'
 
@@ -107,6 +108,9 @@ export function useProjectSkills(project: Project) {
   const loaded = scope.useSettingsStore((s) => s.loaded)
   const isPluginOff = useIsPluginOff()
   const path = hostPath(project.path)
+  const changed = useProjectSkillManager((s) =>
+    s.changed?.path === project.path ? s.changed : null,
+  )
   const [own, setOwn] = useState<ProjectOwnSkill[] | null>(null)
 
   useEffect(() => {
@@ -123,7 +127,7 @@ export function useProjectSkills(project: Project) {
     return () => {
       live = false
     }
-  }, [scope, path, project.repositories])
+  }, [scope, path, project.repositories, changed])
 
   const summarize = useCallback(
     (pinnedOrder?: readonly string[]) =>

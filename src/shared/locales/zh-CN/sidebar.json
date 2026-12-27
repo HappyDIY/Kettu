@@ -1,4 +1,31 @@
 {
+  "skillManager": {
+    "title": "Skill 管理",
+    "selected": "已选中",
+    "removed": "集合已从 Skills Manager 移除，取消选中可解除关联。",
+    "progress": "已链接 {{linked}} / {{total}}",
+    "warning": "有异常",
+    "hide": "收起",
+    "show": "查看 Skill",
+    "status": {
+      "missing": "未链接",
+      "linked": "已链接",
+      "conflict": "同名冲突",
+      "disabled": "已禁用",
+      "unavailable": "源目录不可用"
+    },
+    "hint": "选择 Skills Manager 中的集合。源文件修改会直接生效，集合成员变化后需重新应用。",
+    "refresh": "刷新",
+    "result": "已添加 {{added}} 个，移除 {{removed}} 个，跳过 {{skipped}} 个，失败 {{failed}} 个。",
+    "empty": "Skills Manager 中暂无集合",
+    "preview": "将新增 {{added}} 个 · 移除 {{removed}} 个 · 跳过 {{skipped}} 个",
+    "unlink": "将移除的链接 · {{names}}",
+    "skip": "冲突或不可用的 Skill · {{names}}",
+    "done": "完成",
+    "cancel": "取消",
+    "applying": "应用中…",
+    "apply": "应用更改"
+  },
   "sessionChange": {
     "archive": {
       "running": "正在归档…",

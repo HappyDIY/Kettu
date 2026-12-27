@@ -9,6 +9,7 @@ import {
   InboxDownloadIcon,
   PencilEdit02Icon,
   Settings02Icon,
+  SparklesIcon,
   SquareArrowUpRightIcon,
   ViewIcon,
 } from '@hugeicons/core-free-icons'
@@ -36,7 +37,8 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '@renderer/components/ui/dropdown-menu'
-import { mapWslPathToWindows } from '@shared/wsl-path'
+import { useProjectSkillManager } from '@renderer/stores/project-skill-manager'
+import { parseWslUncPath, mapWslPathToWindows } from '@shared/wsl-path'
 import { OpenInEditorMenu } from '@renderer/features/files/open-in-editor-menu'
 import { useLocalWslDistroForHost } from '@renderer/features/files/wsl-local'
 import { openHostSettingsItem } from '@renderer/features/settings/host-sections'
@@ -150,6 +152,7 @@ export function ProjectMenuItems({
   const groups = projectMenuGroups({
     revealable,
     terminal,
+    canManageSkills: local && !isWeb && !parseWslUncPath(project.path),
     canPin: project.pinnedAt !== undefined,
     canGroup,
     finishedCount: onArchiveFinished ? finishedCount : 0,
@@ -294,6 +297,17 @@ export function ProjectMenuItems({
           >
             <MenuGlyph icon={ViewIcon} />
             {t('project.menu.showArchived')}
+          </DropdownMenuItem>
+        )
+      case 'manageSkills':
+        return (
+          <DropdownMenuItem
+            key={item}
+            disabled={disabled}
+            onClick={() => useProjectSkillManager.setState({ project })}
+          >
+            <MenuGlyph icon={SparklesIcon} />
+            {t('skillManager.title')}
           </DropdownMenuItem>
         )
       case 'settings':

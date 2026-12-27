@@ -775,6 +775,8 @@ export const HOST_METHODS_CLOSED = {
     'migration.apply',
   ],
   trust: [
+    'projects.skillCollections',
+    'projects.applySkillCollections',
     'market.people',
     'projects.changeFolder',
     'projects.cancelFolderChange',
