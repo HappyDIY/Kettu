@@ -68,6 +68,10 @@ pnpm dev
 
 `pnpm dev` keeps its data in its own folder, `Kettu Dev`, so it never touches the sessions of an installed Kettu. To run several worktrees at once, give each one a folder of its own with `KETTU_USER_DATA`, such as `KETTU_USER_DATA=/tmp/kettu-feature-x pnpm dev`; a second run on the same folder quits.
 
+In Codex, select the [Kettu local environment](.codex/environments/environment.toml) when starting a Worktree chat. Setup runs the [worktree script](tools/install/codex-worktree.mjs) from the main checkout against the new worktree's frozen lockfile. It uses the project's pinned pnpm version (via `npm exec` if needed), reuses the pnpm store and Electron download cache, and runs the usual postinstall. Each worktree gets its own `node_modules`. Use **Install dependencies** to repeat setup after switching branches.
+
+**Run Kettu** starts `pnpm dev` with a separate profile under `~/.kettu-dev/worktrees/` for each checkout path unless you set `KETTU_USER_DATA`. These profiles survive worktree deletion.
+
 Debug mode, which an installed Kettu starts with `--debug`, starts in development with `KETTU_DEBUG=1 pnpm dev`, or `KETTU_DEBUG=<port>` for its DevTools port, since Electron hands `--debug` to Node.js there. A debug run opens the renderer's Chrome DevTools Protocol port and main's and every host's Node.js inspector on `127.0.0.1`, lists them in `debug-ports.json` in the logs folder and in Settings › Advanced, and shows a mark in the window's corner. `REMOTE_DEBUGGING_PORT` alone stays a plain development port, without the mark.
 
 Development builds also list a **Fake agent**, which needs no account or network and plays scripted scenarios such as a long answer, a burst of tool calls or three approvals at once. Type `/` in its composer to see them; they are written in [`tools/fake-agent/scenarios.ts`](./tools/fake-agent/scenarios.ts).

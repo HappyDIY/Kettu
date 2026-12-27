@@ -1,0 +1,17 @@
+version = 1
+name = "Kettu"
+
+# Read the helper from the main checkout so older branches can use it too.
+# Keep the working directory in the selected worktree for every command.
+[setup]
+script = '''node "$(git rev-parse --git-common-dir)/../tools/install/codex-worktree.mjs"'''
+
+[[actions]]
+name = "Run Kettu"
+icon = "run"
+command = '''node "$(git rev-parse --git-common-dir)/../tools/install/codex-worktree.mjs" dev'''
+
+[[actions]]
+name = "Install dependencies"
+icon = "tool"
+command = '''node "$(git rev-parse --git-common-dir)/../tools/install/codex-worktree.mjs"'''
