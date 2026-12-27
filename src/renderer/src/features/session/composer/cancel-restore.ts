@@ -1,3 +1,4 @@
+import { cancelSpeech } from '@renderer/stores/speech'
 import { useEffect, useSyncExternalStore } from 'react'
 import { Archive02Icon, ArrowTurnBackwardIcon } from '@hugeicons/core-free-icons'
 import {
@@ -563,6 +564,7 @@ export function cancelTurnWithRestore(params: {
     return
   }
 
+  cancelSpeech(sessionId)
   const stoppingEntry = sessionActive ? markSessionStopping(sessionId, currentTurnStartedAt) : null
   const settleStopping = (): void => {
     if (!stoppingEntry || stoppingSessions.get(sessionId) !== stoppingEntry) return

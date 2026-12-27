@@ -487,6 +487,7 @@ interface ReasoningParts {
 
 /** Streaming parser state for a leading `<thinking>...</thinking>` prefix in an `agentMessage`. */
 interface AgentMessageThinking {
+  phase?: 'commentary' | 'final_answer'
   parser: LeadingThinkingStream
   thoughtId: string | null
   thoughtDone: boolean
@@ -807,7 +808,10 @@ export class ThreadMapper {
         else {
           if (done) this.answered = item.phase === 'final_answer'
           const text = ctx.replaying ? stripSuggestionMarker(item.text).text : item.text
-          this.message(ctx, out, item.id, text, done)
+          const phase =
+            item.phase === 'commentary' || item.phase === 'final_answer' ? item.phase : undefined
+          if (!done && phase) this.messageThinkingOf(item.id).phase = phase
+          this.message(ctx, out, item.id, text, done, phase)
         }
         break
       case 'plan':
@@ -1100,6 +1104,7 @@ export class ThreadMapper {
       addEntry(ctx, out, {
         kind: 'agent',
         id,
+        ...(state.phase && { phase: state.phase }),
         markdown: chunk.bodyDelta,
         attachments: [],
         streaming,
@@ -1114,6 +1119,7 @@ export class ThreadMapper {
     itemId: string,
     text: string,
     done: boolean,
+    phase?: 'commentary' | 'final_answer',
   ): void {
     if (!done) {
       if (text !== '') this.appendMessage(ctx, out, itemId, text)
@@ -1145,7 +1151,7 @@ export class ThreadMapper {
 
       const existingId = state.bodyId ?? findMessageEntryId(ctx, 'agent', itemId)
       if (existingId !== null) {
-        const changes: EntryChanges = {}
+        const changes: EntryChanges = phase ? { phase } : {}
         if (parsed && parsed.body !== '' && parsed.body !== state.streamedBody) {
           Object.assign(changes, { markdown: parsed.body })
         }
@@ -1161,6 +1167,7 @@ export class ThreadMapper {
         addEntry(ctx, out, {
           kind: 'agent',
           id,
+          ...(phase && { phase }),
           markdown: parsed.body,
           attachments: [],
           streaming: false,
@@ -1175,7 +1182,11 @@ export class ThreadMapper {
       const existingId = findMessageEntryId(ctx, 'agent', itemId)
       const existing = existingId ? ctx.thread.byId[existingId] : undefined
       if (existingId && existing?.kind === 'agent' && existing.streaming) {
-        out.patches.push({ op: 'entry.update', id: existingId, changes: { streaming: false } })
+        out.patches.push({
+          op: 'entry.update',
+          id: existingId,
+          changes: { streaming: false, ...(phase && { phase }) },
+        })
       }
       return
     }
@@ -1200,7 +1211,7 @@ export class ThreadMapper {
     const existingId = findMessageEntryId(ctx, 'agent', itemId)
     const existing = existingId ? ctx.thread.byId[existingId] : undefined
     if (existingId && existing?.kind === 'agent') {
-      const changes: EntryChanges = {}
+      const changes: EntryChanges = phase ? { phase } : {}
       if (parsed.body !== '' && existing.markdown !== parsed.body) {
         Object.assign(changes, { markdown: parsed.body })
       }
@@ -1215,6 +1226,7 @@ export class ThreadMapper {
     addEntry(ctx, out, {
       kind: 'agent',
       id,
+      ...(phase && { phase }),
       markdown: parsed.body,
       attachments: [],
       streaming: false,

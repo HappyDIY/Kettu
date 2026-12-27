@@ -1,3 +1,4 @@
+import { SpeechRow } from './speech-row'
 // Settings, General as data.
 
 import { Settings02Icon } from '@hugeicons/core-free-icons'
@@ -224,6 +225,14 @@ export function useGeneralSection(): SectionDef {
             onRefresh={refreshLoginItem}
           />
         ),
+      },
+      {
+        id: 'speech',
+        setting: 'general.speech',
+        group: group('speech', t('general.speech.title')),
+        layout: 'block',
+        ofWindow: true,
+        render: (text) => <SpeechRow text={text} />,
       },
       {
         id: 'tray-icon',

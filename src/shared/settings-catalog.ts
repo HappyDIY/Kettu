@@ -555,6 +555,17 @@ const ENTRIES = {
     plugins: 'closed',
     ...flag('general', 'confirmQuitWhileRunning', (file) => file.general.confirmQuitWhileRunning),
   },
+  'general.speech': {
+    section: 'general',
+    row: 'speech',
+    group: 'general.speech.title',
+    name: 'general.speech.name',
+    description: 'general.speech.description',
+    keywords: 'general.speech.keywords',
+    part: 'desktop',
+    kind: 'info',
+    on: () => false,
+  },
   'general.web-lock': {
     section: 'general',
     row: 'web-lock',

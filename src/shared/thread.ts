@@ -1430,6 +1430,7 @@ export type ThreadEntry =
       at?: number
       /** An external Bot's assistant wrote on its own, not in answer to a message. */
       proactive?: true
+      phase?: 'commentary' | 'final_answer'
     }
   | { kind: 'thought'; id: string; markdown: string; streaming: boolean; durationMs?: number }
   | ToolEntry

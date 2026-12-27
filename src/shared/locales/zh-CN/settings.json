@@ -61,6 +61,41 @@
     "selfUnnamed": "本机"
   },
   "general": {
+    "speech": {
+      "title": "语音朗读",
+      "name": "自动朗读最终回答",
+      "description": "使用本地 Qwen3-TTS 1.7B（4bit）以普通话朗读当前会话的最终回答，跳过进度消息和代码块。",
+      "keywords": "语音 声音 朗读 音频 TTS Serena",
+      "enable": "开启自动朗读",
+      "disable": "关闭自动朗读",
+      "voice": "音色",
+      "volume": "播放音量",
+      "pause": "暂停",
+      "resume": "继续",
+      "stop": "停止",
+      "preview": "试听音色",
+      "cancel": "取消下载",
+      "download": "下载 {{size}} MiB",
+      "retry": "重试",
+      "states": {
+        "unsupported": "需要搭载 Apple 芯片并运行 macOS 14 或更高版本的 Mac。",
+        "off": "已关闭",
+        "missing": "从 Hugging Face 下载缺少的模型文件后，即可离线朗读。",
+        "preparing": "正在检查本地模型…",
+        "downloading": "正在下载模型…",
+        "loading": "正在预热语音模型…",
+        "ready": "已就绪",
+        "speaking": "正在朗读",
+        "paused": "已暂停",
+        "idle": "已释放模型，下轮对话时自动加载"
+      },
+      "errors": {
+        "helper": "当前版本缺少原生语音引擎。",
+        "model": "无法准备本地文件，请检查磁盘空间和网络连接。",
+        "engine": "无法加载 Qwen3-TTS，请释放部分内存后重试。",
+        "playback": "朗读失败，请检查音频输出设备后重试。"
+      }
+    },
     "language": {
       "name": "语言",
       "description": "菜单、设置和 Kettu 自身的提示。智能体仍用你写给它的语言回复。",

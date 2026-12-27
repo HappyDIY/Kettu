@@ -62,6 +62,7 @@ try {
   console.log(`::warning::${error.message}; the app ships without the browser extension host`)
 }
 if (process.platform === 'darwin') {
+  if ((process.env.npm_config_arch ?? process.arch) === 'arm64') build('tts')
   build('ios-usb-capture')
   build('ios-device')
   build('dock-tile-plugin', path.join(path.dirname(out), 'dock-tile'))

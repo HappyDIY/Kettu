@@ -327,6 +327,7 @@ export function useSettingsSections(client: ClientParts): SectionDef[][] {
       rows: [
         ...take(general, ['web-lock', 'web-lock-timeout']),
         ...under(group('language', t('general.groups.language')), take(general, ['language'])),
+        ...take(general, ['speech']),
         ...under(
           group('startup', t('general.groups.startup')),
           take(general, ['open-at-login', 'restore', 'auto-resume-after-update']),

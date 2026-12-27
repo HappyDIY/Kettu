@@ -62,6 +62,41 @@
     "selfUnnamed": "This computer"
   },
   "general": {
+    "speech": {
+      "title": "Read aloud",
+      "name": "Automatically read final answers",
+      "description": "Use Qwen3-TTS 1.7B (4-bit) locally in Mandarin for the active session. Progress messages and code blocks stay silent.",
+      "keywords": "speech voice audio TTS Serena",
+      "enable": "Enable read aloud",
+      "disable": "Disable read aloud",
+      "voice": "Voice",
+      "volume": "Volume",
+      "pause": "Pause",
+      "resume": "Resume",
+      "stop": "Stop",
+      "preview": "Preview voice",
+      "cancel": "Cancel download",
+      "download": "Download {{size}} MiB",
+      "retry": "Retry",
+      "states": {
+        "unsupported": "Requires an Apple silicon Mac with macOS 14 or later.",
+        "off": "Off",
+        "missing": "Download the remaining model files from Hugging Face to read aloud offline.",
+        "preparing": "Checking local model files…",
+        "downloading": "Downloading model…",
+        "loading": "Warming up the voice…",
+        "ready": "Ready",
+        "speaking": "Reading aloud",
+        "paused": "Paused",
+        "idle": "Model unloaded until the next reply"
+      },
+      "errors": {
+        "helper": "The native speech engine is missing from this build.",
+        "model": "Could not prepare local files. Check storage and network access.",
+        "engine": "Could not load Qwen3-TTS. Free some memory and retry.",
+        "playback": "Playback failed. Check the audio output and retry."
+      }
+    },
     "language": {
       "name": "Language",
       "description": "Menus, settings and Kettu’s own messages. Agents keep replying in the language you write to them.",

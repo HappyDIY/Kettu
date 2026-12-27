@@ -24,6 +24,7 @@
     "build:web:hosted": "vite build -c vite.viewers.config.mts && vite build -c vite.web.config.mts --mode hosted",
     "dev:web:relay": "vite build -c vite.viewers.config.mts && vite -c vite.web.config.mts --mode relay",
     "build:web:relay": "vite build -c vite.viewers.config.mts && vite build -c vite.web.config.mts --mode relay",
+    "build:tts": "node native/tts/build.mjs",
     "fetch:device-helpers": "node tools/install/device-helpers.mjs",
     "build:dock-tile": "node native/dock-tile-plugin/build.mjs out/dock-tile",
     "build:process-control": "node native/process-control/build.mjs out/process-control",

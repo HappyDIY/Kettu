@@ -1,3 +1,4 @@
+import { SpeechChip } from './speech-control'
 import { useState } from 'react'
 import { GlideList } from '@renderer/components/glide-list'
 import {
@@ -200,6 +201,7 @@ export function SessionHeaderOverflow({
               className="ks-overflow-list__rows"
             >
               {hiddenIds.map((id) => {
+                if (id === 'speech') return <SpeechChip key={id} overflow />
                 if (id === 'swarm' && swarmState) {
                   const subParts: string[] = []
                   if (swarmState.workingCount > 0) {

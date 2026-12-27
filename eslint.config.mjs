@@ -27,6 +27,7 @@ export default defineConfig([
     'out',
     'dist',
     '.worktrees',
+    'native/tts/.build',
     'src/renderer/src/lib/cn-tables.ts',
     // affectUI's own files, kept as the registry ships them.
     'src/renderer/src/components/affect',

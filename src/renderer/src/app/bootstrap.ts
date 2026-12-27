@@ -1,3 +1,4 @@
+import { followSpeech } from '@renderer/stores/speech'
 import type { HostEvent, SessionSummary } from '@shared/agent-host'
 import { hasValidAgentId, type AgentId } from '@shared/agents'
 import {
@@ -1338,6 +1339,7 @@ export function bootstrap(): Promise<unknown> {
     void initRemoteDataServices()
     void initConfigSync()
     followWindowTitle()
+    followSpeech()
     reportWindowContent()
     reportPageLoad()
   }

@@ -1099,6 +1099,9 @@ export function registerIpcHandlers({
   onWindowContent,
   onRetryRelay,
 }: IpcDeps): void {
+  handle('tts:command', 1, async ({ event }, command) =>
+    (await import('./tts')).speechCommand(event.sender, command),
+  )
   handle('app:get-info', 0, () => appInfo())
   handle('app:user-at-window', 0, ({ window }) => window !== null && userAtWindow(window))
   handle('app:default-browser', 0, () => defaultBrowser(app))

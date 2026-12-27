@@ -1,3 +1,5 @@
+import { SpeechChip } from './speech-control'
+import { useSpeech } from '@renderer/stores/speech'
 import { memo, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { ArrowLeft01Icon, ArrowRight01Icon, BubbleChatIcon } from '@hugeicons/core-free-icons'
 import { useTranslation } from 'react-i18next'
@@ -296,8 +298,16 @@ export const SessionHeader = memo(function SessionHeader({
     originTask,
   )
 
+  const speech = useSpeech((s) => !!s.status && s.status.phase !== 'unsupported')
   const chipDescriptors = useMemo<HeaderChipDescriptor[]>(() => {
     const list: HeaderChipDescriptor[] = []
+    if (speech)
+      list.push({
+        id: 'speech',
+        priority: HEADER_CHIP_PRIORITY.speech,
+        fullWidth: 26,
+        compactWidth: 26,
+      })
     if (swarm.hasSwarm) {
       const both = swarmWorkingCount > 0 && swarmNeedsYouCount > 0
       const active = swarmWorkingCount > 0 || swarmNeedsYouCount > 0
@@ -390,6 +400,7 @@ export const SessionHeader = memo(function SessionHeader({
     }
     return list
   }, [
+    speech,
     swarm.hasSwarm,
     swarmWorkingCount,
     swarmNeedsYouCount,
@@ -534,6 +545,7 @@ export const SessionHeader = memo(function SessionHeader({
           >
             <GlideHighlight className={BAR_GLIDE} />
             <HeaderChips tier={layout.tier}>
+              {visibleChipSet.has('speech') && <SpeechChip />}
               {swarm.hasSwarm && visibleChipSet.has('swarm') && (
                 <SwarmHeaderChip sessionId={summary.id} />
               )}

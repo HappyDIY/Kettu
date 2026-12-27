@@ -1,3 +1,4 @@
+import { speechBatch, speechSending } from './speech'
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import {
@@ -771,6 +772,7 @@ function flush(mode: ThreadFlushMode = 'all'): void {
       let state = applyPatches(prevState, batch.patches, {
         partial: replica.older !== null || replica.gap !== null,
       })
+      speechBatch(batch, state, live)
       let nextOlder = replica.older
       let nextGap = replica.gap
       if (resets) {
@@ -1000,7 +1002,6 @@ export function receiveBatch(batch: PatchBatch): void {
   const { sessionId } = batch
   if (isEndedEpoch(batch)) return
   const urgent = isUrgentBackgroundBatch(batch)
-  // The snapshot read at the next frame holds what this batch changes.
   if (resync.has(sessionId)) {
     if (urgent) scheduleFlushFor(sessionId, true)
     return
@@ -2078,6 +2079,7 @@ export function showSending(
   sessionId: string,
   content: UserContent[],
 ): (options?: { restoreSuggestion?: boolean }) => void {
+  speechSending(sessionId)
   const replica = useThreadsStore.getState().replicas[sessionId]
   const order = replica?.state?.order ?? []
   const after = replica?.state

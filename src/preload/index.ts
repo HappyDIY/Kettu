@@ -176,6 +176,10 @@ async function fromFiles(files: File[]): Promise<(GrantedAttachment | null)[]> {
 const api: KettuApi = {
   platform: process.platform,
   client: 'desktop',
+  tts: {
+    command: (command) => invoke('tts:command', command),
+    subscribe: subscribe('tts:changed'),
+  },
   hostPlatform: () => process.platform,
   systemLocale: systemLocale(),
   app: {

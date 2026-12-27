@@ -1,3 +1,4 @@
+import type { SpeechApi, SpeechCommand, SpeechStatus } from './tts'
 import type { ThemeComponentSource } from './theme-components/files'
 import type { AccountStatus } from './account'
 import type { AgentsApi, HostMethod } from './agent-host'
@@ -451,6 +452,7 @@ export interface IpcInvokeContract
     CrashInvokes,
     ComputerInvokes,
     ExternalBrowserInvokeContract {
+  'tts:command': { args: [SpeechCommand]; result: SpeechStatus }
   'app:get-info': { args: []; result: AppInfo }
   'app:user-at-window': { args: []; result: boolean }
   'caret:usual-blink': { args: []; result: number | null }
@@ -1147,6 +1149,7 @@ export type IpcInvokeResult<C extends IpcInvokeChannel> = IpcInvokeContract[C]['
 
 /** Events main sends to the renderer, keyed by channel name. */
 export interface IpcEventContract extends screens.ScreenWindowEvents, unread.UnreadFilesEvents {
+  'tts:changed': SpeechStatus
   'settings:changed': SettingsFile
   'themes:changed': ThemesState
   'power:changed': PowerState
@@ -1360,6 +1363,7 @@ export interface KettuApi
   clientVersion?: string
   /** Browser-local lock screen controls, defined only in the web client. */
   webLock?: WebLockApi
+  tts?: SpeechApi
   /** The system of the host whose paths the page shows: this computer's, or the one connected. */
   hostPlatform(): Platform
   /** The interface language the system's preferred languages pick, for Language › System. */
