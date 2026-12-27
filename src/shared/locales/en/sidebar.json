@@ -1016,6 +1016,7 @@
     "switchedToCustom": "Switched {{name}} to custom order",
     "undo": "Undo"
   },
+  "workspaceTree": "Workspace Tree",
   "projectSort": {
     "label": "Sort projects",
     "activeLabel": "Sort projects: Active & recent",

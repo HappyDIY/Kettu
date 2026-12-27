@@ -1,10 +1,12 @@
 // Pure sidebar reveal-path derivation for locating and auto-following active sessions.
 
+import { projectAncestors } from './project-tree'
 import type { NoProject, Project, ProjectGroup, SessionSummary } from './agent-host'
 import { botWorkBotId, botWorkGroupKey, botWorkGroups } from './bot-work-groups'
 import {
   findProjectForPath as findCanonicalProjectForPath,
   findProjectForSession as findCanonicalProjectForSession,
+  getProjectOwnershipIndex,
   pathBelongsToProject,
   sessionBelongsToProject as sessionOwnedByProject,
 } from './project-ownership'
@@ -99,6 +101,7 @@ export interface SidebarRevealInput {
    * to spare status filters a scan of all of `sessionsById`.
    */
   childrenOf?: (parentId: string) => readonly SessionSummary[]
+  workspaceTree?: boolean
   projects: readonly Project[]
   tasks?: Readonly<Record<string, TaskSummary>>
   noProjects?: Readonly<Record<string, NoProject>>
@@ -897,6 +900,14 @@ export function computeSessionRevealPlan(input: SidebarRevealInput): SidebarReve
         openHost(hostId)
         if (group) {
           pushUnique(expandCollapsedKeys, projectGroupCollapseKey(hostId, group.id))
+        }
+        if (input.workspaceTree) {
+          for (const parent of projectAncestors(
+            project,
+            getProjectOwnershipIndex(input.projects).byPrimary,
+          )) {
+            pushUnique(expandCollapsedKeys, parent.path)
+          }
         }
       }
     }

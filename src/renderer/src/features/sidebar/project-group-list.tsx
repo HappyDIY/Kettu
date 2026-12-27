@@ -3,6 +3,7 @@ import { Add01Icon, FolderAddIcon } from '@hugeicons/core-free-icons'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 import type { Project, ProjectGroup } from '@shared/agent-host'
+import { projectTreeLayout } from '@shared/project-tree'
 import type { HostSidebarEntry } from '@shared/project-sort'
 import {
   aggregateProjectGroupStatus,
@@ -130,14 +131,11 @@ export const GroupedProjectList = memo(function GroupedProjectList({
   )
 })
 
-/**
- * Renders a host's activity-sorted top-level entries (named project groups, ungrouped projects,
- * and optional No project group) in unified activity order with manual drag-reordering disabled
- * so switching back to manual mode preserves the user's saved project and group order.
- */
-export const ActivityGroupedProjectList = memo(function ActivityGroupedProjectList({
+export const OrderedGroupedProjectList = memo(function OrderedGroupedProjectList({
   hostId,
   entries,
+  workspaceTree,
+  matches,
   shownBotIds,
   away,
   onToggleCollapse,
@@ -147,17 +145,37 @@ export const ActivityGroupedProjectList = memo(function ActivityGroupedProjectLi
 }: {
   hostId: string | null
   entries: readonly HostSidebarEntry<Project>[]
+  workspaceTree: boolean
+  matches?: ReadonlySet<string>
   shownBotIds: ReadonlySet<string> | undefined
   away: boolean
   onToggleCollapse: (key: string) => void
   onCreateGroup: (hostId: string | null) => void
-  renderProject: (project: Project) => ReactNode
+  renderProject: (project: Project, children?: ReactNode) => ReactNode
   renderNoProject: () => ReactNode
 }) {
   const allProjects = useProjectsStore((s) => s.projects)
+  const tree = useMemo(
+    () => (workspaceTree ? projectTreeLayout(entries, matches) : null),
+    [workspaceTree, entries, matches],
+  )
+  function renderBranch(project: Project, depth = 0): ReactNode {
+    const children = tree?.children.get(project.path)
+    if (!children) return renderProject(project)
+    return renderProject(
+      project,
+      <div className="kettu-pg-children" data-indent={depth < 4 || undefined}>
+        {children.map((child) => (
+          <div key={child.path} className="kettu-pg-project-slot">
+            {renderBranch(child, depth + 1)}
+          </div>
+        ))}
+      </div>,
+    )
+  }
   return (
-    <div className="kettu-pg-list" data-sort="activity">
-      {entries.map((entry) => {
+    <div className="kettu-pg-list" data-sort={workspaceTree ? 'tree' : 'activity'}>
+      {(tree?.rows ?? entries).map((entry) => {
         if (entry.kind === 'no-project') {
           return (
             <div key={entry.key} className="kettu-pg-project-slot">
@@ -168,7 +186,7 @@ export const ActivityGroupedProjectList = memo(function ActivityGroupedProjectLi
         if (entry.kind === 'project') {
           return (
             <div key={entry.key} className="kettu-pg-project-slot">
-              {renderProject(entry.project)}
+              {renderBranch(entry.project)}
             </div>
           )
         }
@@ -178,13 +196,14 @@ export const ActivityGroupedProjectList = memo(function ActivityGroupedProjectLi
             hostId={hostId}
             group={entry.group}
             projects={entry.projects}
+            nested={tree?.children}
             allProjects={allProjects}
             shownBotIds={shownBotIds}
             away={away}
             drag={NO_SECTION_DRAG}
             onToggleCollapse={onToggleCollapse}
             onCreateGroup={() => onCreateGroup(hostId)}
-            renderProject={(project) => renderProject(project)}
+            renderProject={(project) => renderBranch(project)}
           />
         )
       })}
@@ -196,6 +215,7 @@ const ProjectGroupSection = memo(function ProjectGroupSection({
   hostId,
   group,
   projects,
+  nested,
   allProjects,
   shownBotIds,
   away,
@@ -207,6 +227,7 @@ const ProjectGroupSection = memo(function ProjectGroupSection({
   hostId: string | null
   group: ProjectGroup
   projects: readonly Project[]
+  nested?: ReadonlyMap<string, Project[]>
   allProjects: readonly Project[]
   shownBotIds: ReadonlySet<string> | undefined
   away: boolean
@@ -243,6 +264,7 @@ const ProjectGroupSection = memo(function ProjectGroupSection({
         <CollapsedGroupStatus
           hostId={hostId}
           projects={projects}
+          nested={nested}
           allProjects={allProjects}
           shownBotIds={shownBotIds}
         />
@@ -288,19 +310,27 @@ const ProjectGroupSection = memo(function ProjectGroupSection({
 function CollapsedGroupStatus({
   hostId,
   projects,
+  nested,
   allProjects,
   shownBotIds,
 }: {
   hostId: string | null
   projects: readonly Project[]
+  nested?: ReadonlyMap<string, Project[]>
   allProjects: readonly Project[]
   shownBotIds: ReadonlySet<string> | undefined
 }) {
   const { t } = useTranslation('sidebar')
+  const members = useMemo(() => {
+    if (!nested) return projects
+    const all = [...projects]
+    for (const project of all) all.push(...(nested.get(project.path) ?? []))
+    return all
+  }, [projects, nested])
   const tasksById = useTasksStore((s) => s.summaries)
   const [waiting, failed, running, background, interrupted, starting, unread] = useSessionsStore(
     useShallow((s): [number, number, number, number, number, number, number] => {
-      const perProject: (ProjectGroupStatusCounts | null)[] = projects.map((project) => {
+      const perProject: (ProjectGroupStatusCounts | null)[] = members.map((project) => {
         const summaries = projectGroupSummaries(s.byId, project, hostId, allProjects)
         const tree = groupSessionTree(summaries, project, hostId, allProjects, shownBotIds)
         const tasks = listedTasks(tasksById, ownedProjectFolders(project, allProjects))

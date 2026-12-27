@@ -183,6 +183,7 @@ function revealPlan(sessionId: string): SidebarRevealResult {
     sessionId,
     sessionsById: useSessionsStore.getState().byId,
     projects: projectsState.projects,
+    workspaceTree: useViewStore.getState().workspaceTree,
     tasks: useTasksStore.getState().summaries,
     noProjects: projectsState.noProjects,
     projectGroups: projectsState.projectGroups,

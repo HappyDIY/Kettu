@@ -1,4 +1,5 @@
 import {
+  type ReactNode,
   memo,
   useCallback,
   useContext,
@@ -36,6 +37,7 @@ import { projectGroupCollapseKey } from '@shared/project-groups'
 import {
   decodeHostSidebarOrder,
   encodeHostSidebarOrder,
+  orderHostSidebarItems,
   type ProjectSortMode,
 } from '@shared/project-sort'
 import { collectCandidateTreeIds, collectFinishedArchivableIds } from '@shared/session-auto-archive'
@@ -210,7 +212,7 @@ import { SignInAgentMark, SignInMarkStack } from './sign-in-mark'
 import { NoProjectMenuItems, PinnedSortMenuItems, ProjectMenuItems } from './project-menu'
 import { useSettingsStore } from '@renderer/stores/settings'
 import { CreateProjectGroupDialog } from './project-group-dialog'
-import { ActivityGroupedProjectList, GroupedProjectList } from './project-group-list'
+import { OrderedGroupedProjectList, GroupedProjectList } from './project-group-list'
 import {
   moveHost,
   moveRowFocus,
@@ -281,6 +283,7 @@ export const SidebarTabStopSync = memo(function SidebarTabStopSync({
   const main = useViewStore((s) => s.main)
   const collapsedProjects = useViewStore((s) => s.collapsedProjects)
   const expandedParents = useViewStore((s) => s.expandedParents)
+  const workspaceTree = useViewStore((s) => s.workspaceTree)
   const projectSort = useViewStore((s) => s.projectSort)
   const activeSessionsFirst = useViewStore((s) => s.activeSessionsFirst)
   const sessionStatusFilters = useViewStore((s) => s.sessionStatusFilters)
@@ -297,6 +300,7 @@ export const SidebarTabStopSync = memo(function SidebarTabStopSync({
           hosts,
           away,
           projectSort,
+          workspaceTree,
           activeSessionsFirst,
           sessionStatusFilters,
           shownBotIds,
@@ -795,12 +799,10 @@ function useHostCollapsibleScope({
   return { scope, anyOpen, anyCollapsed }
 }
 
-/**
- * Activity-sorted host project list (mounted only when `projectSort === 'activity'` so manual
- * mode incurs zero session/task store subscription overhead). Subscribes to a flat shallow-compared
- * order signature so session heartbeats that do not change project order skip re-renders.
- */
-const ActivityHostProjectList = memo(function ActivityHostProjectList({
+const OrderedHostProjectList = memo(function OrderedHostProjectList({
+  mode,
+  workspaceTree,
+  showNoProject,
   projects,
   groups,
   noProjectPinned,
@@ -814,6 +816,9 @@ const ActivityHostProjectList = memo(function ActivityHostProjectList({
   hostId,
   away,
 }: {
+  mode: ProjectSortMode
+  workspaceTree: boolean
+  showNoProject: boolean
   projects: readonly Project[]
   groups: readonly ProjectGroupModel[]
   noProjectPinned: boolean
@@ -831,29 +836,41 @@ const ActivityHostProjectList = memo(function ActivityHostProjectList({
   const noProjectLastActivityAt = useProjectsStore(
     (s) => s.noProjects[noProjectKey(hostId)]?.lastActivityAt,
   )
-  const tasks = useTasksStore((s) => s.summaries)
+  const tasks = useTasksStore((s) => (mode === 'activity' ? s.summaries : null))
   const hasNoProjectDraft = useHasNoProjectDraft(hostId)
   const orderTokens = useSessionsStore(
     useShallow((s) =>
-      encodeHostSidebarOrder(
-        hostOrderedSidebarEntries({
-          mode: 'activity',
-          hostId,
-          projects,
-          allProjects,
-          groups,
-          noProjectPinned,
-          noProjectLastActivityAt,
-          away,
-          byId: s.byId,
-          tasks,
-          shownBotIds,
-          hasNoProjectDraft,
-        }),
-      ),
+      !tasks
+        ? null
+        : encodeHostSidebarOrder(
+            hostOrderedSidebarEntries({
+              mode: 'activity',
+              hostId,
+              projects,
+              allProjects,
+              groups,
+              noProjectPinned,
+              noProjectLastActivityAt,
+              away,
+              byId: s.byId,
+              tasks,
+              shownBotIds,
+              hasNoProjectDraft,
+            }),
+          ),
     ),
   )
   const entries = useMemo(() => {
+    if (!orderTokens) {
+      return orderHostSidebarItems({
+        mode: 'manual',
+        projects,
+        groups,
+        includeNoProject: showNoProject,
+        noProjectKey: noProjectGroup(hostId),
+        groupKey: (id) => projectGroupCollapseKey(hostId, id),
+      })
+    }
     const decoded = decodeHostSidebarOrder(
       orderTokens,
       projects,
@@ -862,6 +879,8 @@ const ActivityHostProjectList = memo(function ActivityHostProjectList({
       (groupId) => projectGroupCollapseKey(hostId, groupId),
     )
     if (!statusMatches) return decoded
+    if (workspaceTree)
+      return decoded.filter((entry) => entry.kind !== 'no-project' || showNoProject)
     const filtered: typeof decoded = []
     for (const entry of decoded) {
       if (entry.kind === 'no-project') {
@@ -878,10 +897,11 @@ const ActivityHostProjectList = memo(function ActivityHostProjectList({
       }
     }
     return filtered
-  }, [orderTokens, projects, groups, hostId, statusMatches])
+  }, [orderTokens, projects, groups, hostId, statusMatches, workspaceTree, showNoProject])
   const renderProject = useCallback(
-    (project: Project) => (
+    (project: Project, children?: ReactNode) => (
       <ProjectGroup
+        nestedProjects={children}
         project={project}
         hint={nameHints.get(project.path)}
         shownBotIds={shownBotIds}
@@ -911,9 +931,11 @@ const ActivityHostProjectList = memo(function ActivityHostProjectList({
     ),
     [shownBotIds, onImport, onArchive, onRemove, onCreateGroup, hostId, away],
   )
-  if (groups.length > 0) {
+  if (workspaceTree || groups.length > 0) {
     return (
-      <ActivityGroupedProjectList
+      <OrderedGroupedProjectList
+        workspaceTree={workspaceTree}
+        matches={statusMatches?.projectPaths}
         hostId={hostId}
         entries={entries}
         shownBotIds={shownBotIds}
@@ -974,6 +996,7 @@ export const ProjectList = memo(function ProjectList({
   hostId?: string | null
   away?: boolean
 }) {
+  const workspaceTree = useViewStore((s) => s.workspaceTree)
   const allGroups = useProjectsStore((s) => hostProjectGroups(s.projectGroups, hostId))
   const groups = useMemo(() => allGroups.filter((group) => group.pinnedAt == null), [allGroups])
   const pinnedGroupIds = useMemo(
@@ -1031,9 +1054,12 @@ export const ProjectList = memo(function ProjectList({
     },
     [shown, statusMatches],
   )
-  if (projectSort === 'activity') {
+  if (workspaceTree || projectSort === 'activity') {
     return (
-      <ActivityHostProjectList
+      <OrderedHostProjectList
+        mode={projectSort}
+        workspaceTree={workspaceTree}
+        showNoProject={showNoProject}
         projects={unpinned}
         groups={groups}
         noProjectPinned={noProjectPinned}
@@ -1780,6 +1806,7 @@ export function HostPinnedSortMenuItems() {
  * sessions started with No project on `hostId`, if any. An offline host's offer nothing to start.
  */
 export const ProjectGroup = memo(function ProjectGroup({
+  nestedProjects,
   project,
   hint,
   shownBotIds,
@@ -1793,6 +1820,7 @@ export const ProjectGroup = memo(function ProjectGroup({
   inPins = false,
   handleRef,
 }: {
+  nestedProjects?: ReactNode
   project: Project | null
   hint: string | undefined
   shownBotIds: ReadonlySet<string> | undefined
@@ -2139,7 +2167,11 @@ export const ProjectGroup = memo(function ProjectGroup({
       folderRow.removeAttribute('data-stuck')
     }
   }, [showingAllRows])
-  if (hasStatusFilters ? rows.length === 0 : !project && tree.length === 0 && !hasNewSessionDraft) {
+  if (
+    hasStatusFilters
+      ? rows.length === 0 && !nestedProjects
+      : !project && tree.length === 0 && !hasNewSessionDraft
+  ) {
     return null
   }
   const toggle = () => {
@@ -2395,6 +2427,7 @@ export const ProjectGroup = memo(function ProjectGroup({
       </div>
       {project && <ProjectFolderState project={project} away={away} />}
       <SidebarFold open={open}>
+        {nestedProjects}
         <ul ref={listRef} className="ui-as-chat-folder__chats">
           <RenameScope value={key}>
             <AnimatePresence initial={false}>

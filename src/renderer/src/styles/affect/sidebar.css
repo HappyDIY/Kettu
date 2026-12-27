@@ -1286,16 +1286,19 @@ li[data-row-exit='dust'] > * {
 .ui-as-app[data-collapsed] .kettu-host-body {
   gap: 0;
 }
+.ui-as-app[data-collapsed] .kettu-pg-children[data-indent] {
+  padding-inline-start: 0;
+}
 .ui-as-app[data-collapsed] .kettu-pg-body {
   padding-left: 0;
 }
 .ui-as-app[data-collapsed] .kettu-pg-section + .kettu-pg-section,
 .ui-as-app[data-collapsed] .kettu-pg-ungrouped,
 .ui-as-app[data-collapsed]
-  .kettu-pg-list[data-sort='activity']
+  .kettu-pg-list:is([data-sort='activity'], [data-sort='tree'])
   > .kettu-pg-section:not(:first-child),
 .ui-as-app[data-collapsed]
-  .kettu-pg-list[data-sort='activity']
+  .kettu-pg-list:is([data-sort='activity'], [data-sort='tree'])
   > .kettu-pg-section
   + .kettu-pg-project-slot {
   margin-top: 0;

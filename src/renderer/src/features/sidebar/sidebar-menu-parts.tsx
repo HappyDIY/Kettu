@@ -96,6 +96,7 @@ export interface SortScope {
  */
 export function HeadingSortSubMenu({ scope }: { scope: SortScope }) {
   const { t } = useTranslation('sidebar')
+  const workspaceTree = useViewStore((s) => s.workspaceTree)
   const projectSort = useViewStore((s) => s.projectSort)
   const activeSessionsFirst = useViewStore((s) => s.activeSessionsFirst)
   const noProjects = useProjectsStore((s) => s.noProjects)
@@ -138,6 +139,14 @@ export function HeadingSortSubMenu({ scope }: { scope: SortScope }) {
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
+          <DropdownMenuCheckboxItem
+            checked={workspaceTree}
+            onCheckedChange={(checked) =>
+              useViewStore.setState({ workspaceTree: Boolean(checked) })
+            }
+          >
+            {t('workspaceTree')}
+          </DropdownMenuCheckboxItem>
         </DropdownMenuGroup>
         {canSortSessions && (
           <>

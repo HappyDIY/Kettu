@@ -640,6 +640,7 @@ interface ViewStore {
   activityViewHeights: ActivityViewHeightsMap
   /** How the sidebar orders each host's non-pinned projects and No project group. */
   projectSort: ProjectSortMode
+  workspaceTree: boolean
   /** Float waiting, running, and starting sessions above idle ones inside each project and No project. */
   activeSessionsFirst: boolean
   /** Multi-select OR status filter chips active in the sidebar (empty = show all). */
@@ -739,6 +740,7 @@ interface Persisted {
   activityViewCollapsed?: ActivityViewCollapsedMap
   activityViewHeights?: ActivityViewHeightsMap
   projectSort?: ProjectSortMode
+  workspaceTree?: boolean
   /** Whether `projectSort` has been reconciled with `settings.json` (`appearance.projectSort`). */
   projectSortSynced?: boolean
   activeSessionsFirst?: boolean
@@ -828,6 +830,7 @@ export const useViewStore = create<ViewStore>()(() => ({
   activityViewCollapsed: readActivityViewCollapsed(saved.activityViewCollapsed),
   activityViewHeights: readActivityViewHeights(saved.activityViewHeights),
   projectSort: readProjectSortMode(saved.projectSort),
+  workspaceTree: saved.workspaceTree === true,
   activeSessionsFirst: readActiveSessionsFirst(saved.activeSessionsFirst),
   sessionStatusFilters: readSidebarStatusFilters(saved.sessionStatusFilters),
   hostFilter: readHostFilter(saved.hostFilter),
@@ -1252,6 +1255,7 @@ function serializePersistedView(state: ViewStore): string {
     activityViewCollapsed: state.activityViewCollapsed,
     activityViewHeights: state.activityViewHeights,
     projectSort: state.projectSort,
+    workspaceTree: state.workspaceTree,
     ...(projectSortSynced ? { projectSortSynced: true } : {}),
     activeSessionsFirst: state.activeSessionsFirst,
     sessionStatusFilters: state.sessionStatusFilters,
@@ -1318,6 +1322,7 @@ useViewStore.subscribe((state, previous) => {
     state.activityViewCollapsed === previous.activityViewCollapsed &&
     state.activityViewHeights === previous.activityViewHeights &&
     state.projectSort === previous.projectSort &&
+    state.workspaceTree === previous.workspaceTree &&
     state.activeSessionsFirst === previous.activeSessionsFirst &&
     state.sessionStatusFilters === previous.sessionStatusFilters &&
     state.hostFilter === previous.hostFilter &&

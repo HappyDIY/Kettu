@@ -23,6 +23,7 @@ import {
   type HostSidebarEntry,
   type ProjectSortMode,
 } from '@shared/project-sort'
+import { projectAncestors, projectTreeSessionOrder, projectTreeLayout } from '@shared/project-tree'
 import { harnessOf, type HarnessId } from '@shared/thread'
 import { userWaitingCount } from '@shared/session-groups'
 import {
@@ -3549,6 +3550,7 @@ export interface SidebarView {
   away?: readonly string[]
   /** How each host's non-pinned projects and No project group are ordered. */
   projectSort?: ProjectSortMode
+  workspaceTree?: boolean
   /** Whether active sessions (waiting, running, starting) float to the top inside projects and No project. */
   activeSessionsFirst?: boolean
   /** Active multi-select OR status filters in the sidebar. */
@@ -3975,21 +3977,8 @@ export function visibleOrder(
         tasks,
         shownBotIds: view.shownBotIds,
       })
-      if (!hasFilters) return entries
-      const filtered: HostSidebarEntry<Project>[] = []
-      for (const entry of entries) {
-        if (entry.kind === 'no-project') {
-          if (computeNoProjectRows(hostId).length > 0) filtered.push(entry)
-        } else if (entry.kind === 'project') {
-          if (computeProjectRows(entry.project).length > 0) filtered.push(entry)
-        } else {
-          const matchingProjects = entry.projects.filter((p) => computeProjectRows(p).length > 0)
-          if (matchingProjects.length > 0) {
-            filtered.push({ ...entry, projects: matchingProjects })
-          }
-        }
-      }
-      return filtered
+      // Both row sources already apply the status filters. Keep empty ancestors until traversal.
+      return view.workspaceTree ? projectTreeSessionOrder(entries, view.collapsedProjects) : entries
     },
     projectRows: computeProjectRows,
     noProjectRows: computeNoProjectRows,
@@ -4005,6 +3994,7 @@ export function visibleOrder(
 
 function isProjectFolderExpanded(
   view: SidebarView,
+  index: SessionProjectPathIndex,
   project: Project,
   hostId: string | null,
   projectGroups: Readonly<Record<string, ProjectGroup[]>>,
@@ -4015,15 +4005,17 @@ function isProjectFolderExpanded(
     if (pinsHidden) return false
   } else {
     if (hostHidden) return false
-    if (
+    const group =
       project.groupId &&
-      hostProjectGroups(projectGroups, hostId).some((group) => group.id === project.groupId) &&
-      view.collapsedProjects[projectGroupCollapseKey(hostId, project.groupId)]
-    ) {
-      return false
-    }
+      hostProjectGroups(projectGroups, hostId).find((g) => g.id === project.groupId)
+    if (group && view.collapsedProjects[projectGroupCollapseKey(hostId, group.id)]) return false
+    if (group && group.pinnedAt != null) return !view.collapsedProjects[project.path]
   }
-  return !view.collapsedProjects[project.path]
+  if (view.collapsedProjects[project.path]) return false
+  return (
+    !view.workspaceTree ||
+    !projectAncestors(project, index.byPrimary).some((p) => view.collapsedProjects[p.path])
+  )
 }
 
 /**
@@ -4100,7 +4092,7 @@ function isFastVisibleSession(
   }
   const project = lookupProjectForSessionIndexed(projectIndex, s)
   if (!project || isProjectArchived(project)) return false
-  return isProjectFolderExpanded(view, project, hostId, projectGroups)
+  return isProjectFolderExpanded(view, projectIndex, project, hostId, projectGroups)
 }
 
 /**
@@ -4204,7 +4196,7 @@ function isFrontVisibleInSidebar(
     if (task.pinnedAt != null) return !pinsHiddenFor(hostId)
     const project = projectIndex.ownerForPath(task.projectPath)
     if (!project || isProjectArchived(project)) return false
-    return isProjectFolderExpanded(view, project, hostId, projectGroups)
+    return isProjectFolderExpanded(view, projectIndex, project, hostId, projectGroups)
   }
 
   // 3. Active session row (sub-session, adopted origin, pinned, scratch, or project).
@@ -4269,7 +4261,7 @@ function isFrontVisibleInSidebar(
           if (
             project &&
             !isProjectArchived(project) &&
-            isProjectFolderExpanded(view, project, hostId, projectGroups)
+            isProjectFolderExpanded(view, projectIndex, project, hostId, projectGroups)
           ) {
             const projectTree = projectSessionTree(byId, project, projects, view.shownBotIds)
             const rootNode = projectTree.find((node) => node.summary.id === root.id)
@@ -4324,7 +4316,7 @@ function isFrontVisibleInSidebar(
     } else {
       const project = projectIndex.ownerForPath(task.projectPath)
       if (!project || isProjectArchived(project)) return false
-      if (!isProjectFolderExpanded(view, project, hostId, projectGroups)) return false
+      if (!isProjectFolderExpanded(view, projectIndex, project, hostId, projectGroups)) return false
     }
     const origin = originOf(task)
     if (!rowMatches({ kind: 'task', id: task.id, task, origin }, hostId)) return false
@@ -4504,26 +4496,29 @@ export function sidebarTabStop(
       tasks,
       shownBotIds: view.shownBotIds,
     })
-    for (const entry of entries) {
+    const layout = view.workspaceTree ? projectTreeLayout(entries) : null
+    const hasRows = (project: Project): boolean =>
+      projectHasRows(project) || Boolean(layout?.children.get(project.path)?.some(hasRows))
+    for (const entry of layout?.rows ?? entries) {
       if (entry.kind === 'no-project') {
         if (noProjectHasRows(hostId)) return { kind: 'group', key: entry.key }
         continue
       }
       if (entry.kind === 'project') {
-        if (hasFilters && !projectHasRows(entry.project)) continue
+        if (hasFilters && !hasRows(entry.project)) continue
         firstStopKey ??= entry.key
-        if (projectHasRows(entry.project)) return { kind: 'group', key: entry.key }
+        if (hasRows(entry.project)) return { kind: 'group', key: entry.key }
         continue
       }
-      const matchingInGroup = hasFilters ? entry.projects.filter(projectHasRows) : entry.projects
+      const matchingInGroup = hasFilters ? entry.projects.filter(hasRows) : entry.projects
       if (hasFilters && matchingInGroup.length === 0) continue
       firstStopKey ??= entry.key
       if (view.collapsedProjects[entry.key]) {
-        const hasActivity = matchingInGroup.some(projectHasRows)
+        const hasActivity = matchingInGroup.some(hasRows)
         if (hasActivity) return { kind: 'group', key: entry.key }
         continue
       }
-      const project = matchingInGroup.find(projectHasRows)
+      const project = matchingInGroup.find(hasRows)
       if (project) return { kind: 'group', key: project.path }
     }
   }
