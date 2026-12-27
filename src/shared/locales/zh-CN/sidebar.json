@@ -1312,6 +1312,7 @@
     "newProjectGroup": "新建项目分组…",
     "importSessions": "导入会话…",
     "openProject": "打开项目…",
+    "dropOneFolder": "请拖入一个文件夹来打开项目。",
     "pickHost": "在哪台电脑上打开项目",
     "showOnlyHost": "只看这台电脑",
     "hostSettings": "电脑设置…",

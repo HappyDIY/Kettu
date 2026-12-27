@@ -157,7 +157,20 @@
     background-color var(--duration-fast) ease,
     color var(--duration-fast) ease;
 }
-.kettu-projects-label:is(:hover, :has(:focus-visible), [data-menu]) .kettu-heading-tool {
+/* A native drag can reach the button before the heading gets :hover. */
+.kettu-heading-tool[data-folder-target] {
+  pointer-events: auto;
+}
+.kettu-heading-tool[data-folder-target] > * {
+  pointer-events: none;
+}
+.ui-as .kettu-heading-tool[data-folder-over] {
+  background: var(--shell-accent-soft);
+  color: var(--shell-accent);
+  box-shadow: inset 0 0 0 1px var(--shell-accent);
+}
+.kettu-projects-label:is(:hover, :has(:focus-visible), [data-menu], :has([data-folder-over]))
+  .kettu-heading-tool {
   opacity: 1;
   pointer-events: auto;
 }

@@ -425,6 +425,7 @@
   margin-left: 0;
 }
 /* R1: a heading shows its two tools while the pointer or focus is on the heading itself. */
+.kettu-ab-view__tools:has([data-folder-over]),
 .kettu-ab-view__head:hover .kettu-ab-view__tools,
 .kettu-ab-view__head:has(:focus-visible) .kettu-ab-view__tools,
 .kettu-ab-view[data-hot] > .kettu-ab-view__head .kettu-ab-view__tools {

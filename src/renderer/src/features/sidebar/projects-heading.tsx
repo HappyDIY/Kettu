@@ -1,6 +1,6 @@
 import { lazySoon } from '@renderer/components/lazy-part'
 import { PartBoundary } from '@renderer/components/part-boundary'
-import { useState, type ReactNode } from 'react'
+import { useState, type DragEvent, type ReactNode } from 'react'
 import {
   Add01Icon,
   Cancel01Icon,
@@ -12,7 +12,8 @@ import {
 } from '@hugeicons/core-free-icons'
 import { useTranslation } from 'react-i18next'
 import { formatSidebarFilterBarText } from '@shared/sidebar-view'
-import { newSession, openProjectDialog } from '@renderer/app/actions'
+import { newSession, openProjectInNewSession } from '@renderer/app/actions'
+import { toast } from '@renderer/components/ui/toast'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,7 +26,7 @@ import {
 import { HostIcon } from '@renderer/features/settings/remote-parts'
 import { Glyph, MenuGlyph } from '@renderer/features/shell/glyph'
 import { cn } from '@renderer/lib/utils'
-import { hostPlatform } from '@renderer/lib/platform'
+import { hostPlatform, isWeb } from '@renderer/lib/platform'
 import { isAway, useOtherHosts } from '@renderer/stores/hosts'
 import { openSessionImportDialog } from '@renderer/stores/session-import'
 import { clearSessionStatusFilters, useViewStore } from '@renderer/stores/view'
@@ -179,11 +180,33 @@ export function ProjectsHeadingTools({
   // The other computer whose folders are browsed; null until one is picked.
   const [browsing, setBrowsing] = useState<string | null>(null)
   const openOn = (hostId: string | null) => {
-    if (hostId === null) void openProjectDialog()
+    if (hostId === null) void openProjectInNewSession()
     else setBrowsing(hostId)
   }
   const toolClass = cn('ui-as-chat-row__tool kettu-heading-tool', toolClassName)
   const openLabel = t('rowMenu.openProject')
+  const [dragging, setDragging] = useState(false)
+  const canDrop = !isWeb && hosts.includes(null)
+  const dragOver = (event: DragEvent<HTMLButtonElement>) => {
+    if (!canDrop || !event.dataTransfer.types.includes('Files')) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'copy'
+    setDragging(true)
+  }
+  const drop = (event: DragEvent<HTMLButtonElement>) => {
+    setDragging(false)
+    if (!canDrop || !event.dataTransfer.types.includes('Files')) return
+    event.preventDefault()
+    event.stopPropagation()
+    // Chromium exposes directory entries only during the drop event.
+    const items = Array.from(event.dataTransfer.items).filter((item) => item.kind === 'file')
+    const item = items.length === 1 ? items[0] : undefined
+    const file = item?.webkitGetAsEntry()?.isDirectory ? item.getAsFile() : null
+    const path = file && window.kettu.dialogs.droppedPath(file)
+    if (path) void openProjectInNewSession(path)
+    else toast(t('rowMenu.dropOneFolder'), undefined, { tone: 'warning' })
+  }
+  const plusIcon = <Glyph icon={Add01Icon} size={14} />
   const plusButton = (
     <button
       type="button"
@@ -191,8 +214,17 @@ export function ProjectsHeadingTools({
       aria-label={openLabel}
       title={openLabel}
       data-heading-add=""
+      data-folder-target={canDrop ? '' : undefined}
+      data-folder-over={canDrop && dragging ? '' : undefined}
+      onDragEnter={dragOver}
+      onDragOver={dragOver}
+      onDragLeave={() => setDragging(false)}
+      onDrop={drop}
+      onClick={hosts.length === 1 ? () => openOn(hosts[0]!) : undefined}
       className={toolClass}
-    />
+    >
+      {plusIcon}
+    </button>
   )
   return (
     <>
@@ -222,19 +254,7 @@ export function ProjectsHeadingTools({
         </DropdownMenuTrigger>
         {moreMounted && <DropdownMenuContent align="start">{menu()}</DropdownMenuContent>}
       </DropdownMenu>
-      {hosts.length === 1 && (
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label={openLabel}
-          title={openLabel}
-          data-heading-add=""
-          onClick={() => openOn(hosts[0]!)}
-          className={toolClass}
-        >
-          <Glyph icon={Add01Icon} size={14} />
-        </button>
-      )}
+      {hosts.length === 1 && plusButton}
       {hosts.length > 1 && (
         <DropdownMenu
           open={pickOpen}
@@ -246,9 +266,7 @@ export function ProjectsHeadingTools({
             if (!next) setPickMounted(false)
           }}
         >
-          <DropdownMenuTrigger render={plusButton}>
-            <Glyph icon={Add01Icon} size={14} />
-          </DropdownMenuTrigger>
+          <DropdownMenuTrigger render={plusButton}>{plusIcon}</DropdownMenuTrigger>
           {pickMounted && (
             <DropdownMenuContent align="end">
               <DropdownMenuGroup>

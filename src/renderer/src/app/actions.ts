@@ -256,17 +256,26 @@ export {
 }
 
 /** Asks for a folder and opens it as a project; null when that ended without one to go to. */
-export async function addProjectFromDialog(): Promise<string | null> {
-  const path = await window.kettu.dialogs.openProject()
+export function addProjectFromDialog(): Promise<string | null> {
+  return addLocalProject()
+}
+
+async function addLocalProject(folder?: string): Promise<string | null> {
+  const path = folder ?? (await window.kettu.dialogs.openProject())
   if (!path) return null
   return (await openProjectFolder(path))?.path ?? null
 }
 
 /** Open project from the menu, the keyboard or search, which have no place to show a failure. */
-export async function openProjectDialog(): Promise<void> {
+export function openProjectDialog(): Promise<void> {
+  return openProjectInNewSession()
+}
+
+/** A dropped local folder skips only the system picker. */
+export async function openProjectInNewSession(folder?: string): Promise<void> {
   let path: string | null
   try {
-    path = await addProjectFromDialog()
+    path = await addLocalProject(folder)
   } catch (error) {
     toast(i18n.t('shell:openProjectFailed', { error: errorMessage(error) }), undefined, {
       tone: 'warning',

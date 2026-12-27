@@ -1466,6 +1466,7 @@
     "newProjectGroup": "New project group…",
     "importSessions": "Import sessions…",
     "openProject": "Open project…",
+    "dropOneFolder": "Drop a single folder to open it as a project.",
     "pickHost": "Open project on which computer",
     "showOnlyHost": "Show only this computer",
     "hostSettings": "Computer settings…",
