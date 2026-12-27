@@ -281,11 +281,13 @@ export function UpdatesHero() {
     extChecking ||
     marketChecking
   const { phase } = useRefresh({ busy: checking })
-  const showActions = shouldShowUpdatesHeroActions({
-    hasRemoteHosts,
-    updatable,
-    statusKind: localStatus?.state.kind ?? null,
-  })
+  const showActions =
+    !isWeb ||
+    shouldShowUpdatesHeroActions({
+      hasRemoteHosts,
+      updatable,
+      statusKind: localStatus?.state.kind ?? null,
+    })
 
   const handleCheckAll = (): void => {
     if (checking) return
@@ -293,7 +295,8 @@ export function UpdatesHero() {
       void checkAllFleetUpdates()
     } else {
       setCheckingLocal(true)
-      const tasks: Promise<unknown>[] = [checkForUpdates().catch(() => {})]
+      const tasks: Promise<unknown>[] = []
+      if (isWeb) tasks.push(checkForUpdates().catch(() => {}))
       // Turned off, they are checked only from the Harnesses page.
       if (!agentChecksOff(useAgentsStore.getState().byId)) {
         tasks.push(
@@ -320,7 +323,7 @@ export function UpdatesHero() {
       <PageHeader id="settings-updates" title={t('settings:sections.updates')}>
         {t('settings:pages.updates', onHost)}
       </PageHeader>
-      {(showActions || (!isWeb && fleet.harnesses.items.length > 0)) && (
+      {showActions && (
         <div className="k-updates-head__actions">
           <SetButton
             variant="secondary"

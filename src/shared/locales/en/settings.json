@@ -2887,7 +2887,7 @@
       "githubUnreachableLocal": "In Local mode, updates come only from GitHub.",
       "moveFailed": "Couldn’t move Kettu to Applications",
       "offDevelopment": "Updates are off in development builds",
-      "offPackageManager": "Updates are installed by your package manager",
+      "offPackageManager": "In-app updates are disabled for this build",
       "check": "Check for updates",
       "tryAgain": "Try again",
       "restart": "Restart to update",

@@ -112,7 +112,7 @@ import {
   useSessionsStore,
 } from './sessions'
 import { useSettingsStore } from './settings'
-import { checkForUpdates, openUpdateDialog, setSettingsDot, useUpdatesStore } from './updates'
+import { openUpdateDialog, setSettingsDot, useUpdatesStore } from './updates'
 
 const RESTART_SESSIONS_KEY = 'fleetUpdates.restarts'
 const SSH_AUTO_ATTEMPTS_KEY = 'fleetUpdates.sshAutoAttempts'
@@ -1962,7 +1962,7 @@ export function resetFleetCompleted(): void {
   })
 }
 
-/** Checks for Kettu client and harness updates across this computer and every online remote host. */
+/** Checks local harnesses and extensions, plus Kettu and harnesses on online remote hosts. */
 export async function checkAllFleetUpdates(): Promise<void> {
   if (isWeb) return
   if (useFleetUpdatesStore.getState().checkingAll) return
@@ -1980,9 +1980,6 @@ export async function checkAllFleetUpdates(): Promise<void> {
 
     const checkedIdleStatuses: Array<{ hostId: string; status: UpdateStatus }> = []
     const tasks: Promise<unknown>[] = [
-      checkForUpdates().catch((error: unknown) => {
-        setLocalError(SELF_KEY, errorMessage(error))
-      }),
       ...(agentChecksOff(useAgentsStore.getState().byId)
         ? []
         : [

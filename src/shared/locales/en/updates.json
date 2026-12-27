@@ -422,7 +422,7 @@
     "nodeUpdated": "Updated to {{version}}",
     "nodeUpdatedFrom": "Updated from {{from}} to {{to}}",
     "nodeDev": "Development build · update manually",
-    "nodePackageManager": "Installed via package manager · update manually",
+    "nodePackageManager": "Update manually",
     "nodeOldDaemon": "Older background service can’t update remotely",
     "nodeForeground": "Running in the foreground · run kettu update and restart",
     "nodeContainer": "Running in a container · update image and recreate",

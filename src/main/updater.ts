@@ -406,6 +406,7 @@ type BaseUpdateStatus = Pick<
 >
 
 export interface UpdaterDeps {
+  disabled?: boolean
   appState: AppStateStore
   settings(): SettingsFile
   /**
@@ -651,19 +652,22 @@ export class Updater {
     })
     this.mode = updateMode(this.platform, import.meta.env.MAIN_VITE_UPDATE_MODE)
     this.lastCheckedAt = this.stableUpToDateToday()?.at ?? null
+    const off = deps.disabled
+      ? ({ kind: 'off', reason: 'unsupported' } as const)
+      : offReason(app.isPackaged, this.platform, process.env)
     this.status = this.compose({
-      state: offReason(app.isPackaged, this.platform, process.env) ?? {
+      state: off ?? {
         kind: 'idle',
         checkedAt: this.lastCheckedAt,
       },
       mode: this.mode,
       readOnly: false,
       current,
-      updatedFrom: updatedFrom(lastRunVersion, current),
+      updatedFrom: deps.disabled ? null : updatedFrom(lastRunVersion, current),
       dismissed: dismissedUpdate,
       restartWhenIdle: null,
     })
-    this.afterMove = updateAfterMove
+    this.afterMove = deps.disabled ? null : updateAfterMove
     deps.appState.update({ lastRunVersion: current, updateAfterMove: null })
     this.located = this.locate()
   }
@@ -2591,6 +2595,7 @@ export class Updater {
   }
 
   settingsChanged(settings: SettingsFile, changed: Set<SettingsSection>): void {
+    if (this.deps.disabled) return
     const wasModeSelected = this.modeSelected
     const nowModeSelected = isOnboardingModeSelected(settings.onboarding)
     this.modeSelected = nowModeSelected
@@ -2891,6 +2896,7 @@ export class Updater {
   }
 
   private load(): Promise<AppUpdater> {
+    if (this.deps.disabled) return Promise.reject(new Error('Desktop updates are disabled'))
     this.updater ??= Promise.all([loadAutoUpdater(), import('./update-provider')]).then(
       async ([
         { autoUpdater, CancellationToken, CancellationError, Provider },

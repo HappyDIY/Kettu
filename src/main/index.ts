@@ -819,8 +819,6 @@ async function start(): Promise<void> {
     },
   })
   setBadgeEnabled(settings.get().notifications.badge)
-  // Shown while general.trayIcon is on, whatever closing the window does. The updater is made later.
-  let checkForUpdates = (): void => {}
   // Bound once QuitFlow is constructed so tray, panel, and menu all share one restart path.
   let restartApp = (): void => {}
   // Bound to hide covering BrowserViews once BrowserViews is created below.
@@ -888,11 +886,6 @@ async function start(): Promise<void> {
     quit: () => app.quit(),
     newSession: () => sendCommand({ kind: 'new-session' }),
     shortcuts: () => settings.get().shortcuts,
-    // As the app menu's item does: Updates shows the answer, the window being closed or not.
-    checkForUpdates: () => {
-      sendCommand({ kind: 'open-settings', section: 'updates' })
-      checkForUpdates()
-    },
     openDebugMode: () => sendCommand({ kind: 'open-settings', section: 'advanced' }),
     ...(trayPanel
       ? {
@@ -2928,7 +2921,9 @@ async function start(): Promise<void> {
   sharingKettuChanged = () => sharing.kettuChanged()
   sharingArtifactsChanged = () => sharing.artifactsChanged()
   let quit: QuitFlow | null = null
+  // This fork must never replace itself with an upstream build, even with imported settings.
   const updater = new Updater({
+    disabled: true,
     appState,
     settings: () => settings.get(),
     requestRestart: (confirmed, resumeAfterUpdate = true, options) =>
@@ -3079,7 +3074,6 @@ async function start(): Promise<void> {
     quitting: () => quitFlow.quitting,
     beforeReload: (target) => browserViews.hideWindow(target),
   })
-  checkForUpdates = () => void updater.check()
   const agentFolders = new AgentFolders(
     settings,
     join(homedir(), KETTU_HOME_FOLDER, AGENTS_FOLDER),
@@ -3135,7 +3129,7 @@ async function start(): Promise<void> {
     appState,
     currentVersion: () => app.getVersion(),
     isSignedIn: signedIn,
-    isCloudEnabled: cloudOn,
+    isCloudEnabled: () => updater.getStatus().state.kind !== 'off' && cloudOn(),
     isBetaChannel: () => settings.get().updates.channel === 'beta',
     fetchStatus: (version) => account.betaStatus(version),
     submitVote: (input) => account.betaVote(input),
@@ -3301,7 +3295,6 @@ async function start(): Promise<void> {
   })
 
   const menuDeps = {
-    checkForUpdates: () => void updater.check(),
     browserFocused: () => {
       const focused = webContents.getFocusedWebContents()
       return !!focused && browserViews.owns(focused)
@@ -3920,7 +3913,7 @@ async function start(): Promise<void> {
       }).catch(() => log.warn('Could not check for stale crashpad handlers from earlier versions'))
     }
     browserExtensionUpdater.start()
-    betaVerification.start()
+    if (updater.getStatus().state.kind !== 'off') betaVerification.start()
     // Remembers access that works now, so that a later refusal reads as stale.
     void fullDiskAccessStatus()
     scheduleShortcutSync()

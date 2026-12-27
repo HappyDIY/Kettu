@@ -59,11 +59,7 @@ afterPack: ./tools/workflow/win-program-info.mjs
 # debug mode (--debug) opens its inspectors from code instead, which the fuse leaves working.
 electronFuses:
   enableNodeCliInspectArguments: false
-publish:
-  provider: github
-  owner: KettuAI
-  repo: Kettu
-  releaseType: draft
+publish: null
 
 mac:
   category: public.app-category.developer-tools

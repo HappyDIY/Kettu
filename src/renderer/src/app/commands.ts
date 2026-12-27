@@ -44,7 +44,6 @@ import { takeScreenBack } from '@renderer/stores/screen-windows'
 import { revealMessage } from '@renderer/stores/reveal'
 import { useSessionsStore } from '@renderer/stores/sessions'
 import { useTasksStore } from '@renderer/stores/tasks'
-import { checkForUpdates } from '@renderer/stores/updates'
 import { showZoomHint } from '@renderer/stores/zoom-hint'
 import {
   MAIN_ARTIFACT_PANEL,
@@ -327,7 +326,6 @@ export function useAppCommands(): void {
           } else {
             openSettings((command.section as SettingsSection | undefined) ?? null)
           }
-          if (command.section === 'about') void checkForUpdates()
           break
         case 'remove-device':
           coordinator.cancel()

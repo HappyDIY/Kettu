@@ -381,7 +381,7 @@
     "nodeUpdated": "已更新到 {{version}}",
     "nodeUpdatedFrom": "已从 {{from}} 更新到 {{to}}",
     "nodeDev": "开发版本，无法自动更新",
-    "nodePackageManager": "通过包管理器安装，需手动更新",
+    "nodePackageManager": "需手动更新",
     "nodeOldDaemon": "旧版后台服务不支持远程更新",
     "nodeForeground": "前台运行不支持远程更新，运行 kettu update 后重启",
     "nodeContainer": "容器运行不支持远程更新，需更新镜像并重建容器",
