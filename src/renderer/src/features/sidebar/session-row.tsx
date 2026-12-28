@@ -5,7 +5,6 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -46,7 +45,6 @@ import { AgentMark } from '@renderer/components/agents/agent-mark'
 import { BotAvatar } from '@renderer/features/bots/bot-avatar'
 import { openBotChat } from '@renderer/features/bots/open-bot-chat'
 import { DropdownMenu, DropdownMenuContent } from '@renderer/components/ui/dropdown-menu'
-import { HoverCard, HoverCardContent } from '@renderer/components/ui/hover-card'
 import { RingSpinner } from '@renderer/components/ui/spinner'
 import { Glyph } from '@renderer/features/shell/glyph'
 import { TurnDots } from '@renderer/features/session/turn-dots'
@@ -111,13 +109,11 @@ import { runPinSession, useHasHostLayer } from './pin-actions'
 import { RenameHints } from './rename-hints'
 import { useRenameHints } from './rename-scope'
 import { isReturning, rowVariants } from './row-exit'
-import { badgeInUse } from './row-badges'
 import { RowToolTooltip } from './row-tool-tooltip'
 import { hasSessionIndicator, rowStatus, type RowStatus } from './row-status'
 import { SidebarFold } from './sidebar-fold'
 import { statusFields } from './themed-rows'
 import { cacheGone, useGoneLabel, useSessionCache } from './session-cache'
-import { SessionCard } from './session-card'
 import { RowBody, RowEnd, SessionIndicator } from './session-indicator'
 import {
   DeleteSessionDialog,
@@ -137,6 +133,7 @@ import { useIsSessionTabStop } from './tab-stop-store'
 import { TreeLine } from './tree-line'
 import { useHoverOutputsPrefetch } from './use-hover-prefetch'
 import { useRenaming } from './use-renaming'
+import { useSessionPreview } from './use-session-preview'
 import { RowHostName } from './row-host-name'
 
 export { INDENT_PAD, NESTED_STEP, ROW_PAD, TreeLine }
@@ -144,8 +141,6 @@ export { INDENT_PAD, NESTED_STEP, ROW_PAD, TreeLine }
 // Window to swallow the synthesized click WebKit/mobile browsers emit after touch long-press opens
 // the row context menu.
 const TOUCH_LONG_PRESS_CLICK_SUPPRESS_MS = 800
-const HOVER_CARD_OPEN_DELAY_MS = 600
-const HOVER_CARD_CLOSE_DELAY_MS = 150
 const LONG_PRESS_DELAY_MS = 500
 const LONG_PRESS_MOVE_THRESHOLD_PX = 10
 
@@ -342,9 +337,6 @@ export const SessionRow = memo(function SessionRow({
   const [contextAnchor, setContextAnchor] = useState<VirtualAnchor | null>(null)
   if (menuOpen && !menuMounted) setMenuMounted(true)
   const [pinPopOpen, setPinPopOpen] = useState(false)
-  const [cardOpen, setCardOpen] = useState(false)
-  const [cardMounted, setCardMounted] = useState(false)
-  if (cardOpen && !cardMounted) setCardMounted(true)
   const [badgeMask, setBadgeMask] = useState(0)
   const setBadgeOpen = useCallback((bit: number, open: boolean) => {
     setBadgeMask((prev) => (open ? prev | bit : prev & ~bit))
@@ -355,10 +347,6 @@ export const SessionRow = memo(function SessionRow({
   const buttonRef = useRef<HTMLButtonElement | null>(null)
   const moreButtonRef = useRef<HTMLButtonElement | null>(null)
   const moreOpenOnDownRef = useRef(false)
-  const cardOpenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const cardCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const cardOpenRafRef = useRef<number | null>(null)
-  const cardShouldOpenRef = useRef(false)
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const touchStartPointRef = useRef<{ x: number; y: number } | null>(null)
 
@@ -377,48 +365,6 @@ export const SessionRow = memo(function SessionRow({
   )
   const sortState = useSidebarRowSortState(reorderGroup, summary.id, drag.draggableId)
   const reduceMotion = useReducedMotionConfig()
-  if (sortState.dragging && cardOpen) setCardOpen(false)
-  if (sortState.dragging && !cardOpen && cardMounted) setCardMounted(false)
-
-  const sortDraggingRef = useRef(sortState.dragging)
-  const menuOpenRef = useRef(menuOpen)
-  const moreOpenRef = useRef(moreOpen)
-  const pinPopOpenRef = useRef(pinPopOpen)
-  const cardOpenRef = useRef(cardOpen)
-  const cardMountedRef = useRef(cardMounted)
-  useLayoutEffect(() => {
-    sortDraggingRef.current = sortState.dragging
-    menuOpenRef.current = menuOpen
-    moreOpenRef.current = moreOpen
-    pinPopOpenRef.current = pinPopOpen
-    cardOpenRef.current = cardOpen
-    cardMountedRef.current = cardMounted
-  }, [sortState.dragging, menuOpen, moreOpen, pinPopOpen, cardOpen, cardMounted])
-
-  const cancelCardOpen = useCallback(() => {
-    if (cardOpenTimerRef.current !== null) {
-      clearTimeout(cardOpenTimerRef.current)
-      cardOpenTimerRef.current = null
-    }
-    if (cardOpenRafRef.current !== null) {
-      cancelAnimationFrame(cardOpenRafRef.current)
-      cardOpenRafRef.current = null
-    }
-  }, [])
-
-  const cancelCardClose = useCallback(() => {
-    if (cardCloseTimerRef.current !== null) {
-      clearTimeout(cardCloseTimerRef.current)
-      cardCloseTimerRef.current = null
-    }
-  }, [])
-
-  const cancelCardTimers = useCallback(() => {
-    cardShouldOpenRef.current = false
-    cancelCardOpen()
-    cancelCardClose()
-  }, [cancelCardOpen, cancelCardClose])
-
   const cancelLongPress = useCallback(() => {
     if (longPressTimerRef.current !== null) {
       clearTimeout(longPressTimerRef.current)
@@ -427,120 +373,7 @@ export const SessionRow = memo(function SessionRow({
     touchStartPointRef.current = null
   }, [])
 
-  useEffect(() => {
-    return () => {
-      cancelCardTimers()
-      cancelLongPress()
-    }
-  }, [cancelCardTimers, cancelLongPress])
-
-  useEffect(() => {
-    if (sortState.dragging) cancelCardTimers()
-  }, [sortState.dragging, cancelCardTimers])
-
-  // Mount HoverCard lazily with open=false first, then flip open=true on the next animation frame
-  // so Base UI preserves its starting-style enter transition.
-  useLayoutEffect(() => {
-    if (!cardMounted || !cardShouldOpenRef.current) return
-    cardOpenRafRef.current = requestAnimationFrame(() => {
-      cardOpenRafRef.current = null
-      if (
-        cardShouldOpenRef.current &&
-        !sortDraggingRef.current &&
-        !menuOpenRef.current &&
-        !moreOpenRef.current &&
-        !pinPopOpenRef.current &&
-        !badgeInUse(row.current)
-      ) {
-        outputsPrefetch.cancel()
-        setCardOpen(true)
-      } else {
-        setCardMounted(false)
-      }
-    })
-    return () => {
-      if (cardOpenRafRef.current !== null) {
-        cancelAnimationFrame(cardOpenRafRef.current)
-        cardOpenRafRef.current = null
-      }
-    }
-  }, [cardMounted, outputsPrefetch])
-
-  const scheduleCardOpen = useCallback(() => {
-    cancelCardClose()
-    if (
-      cardOpenRef.current ||
-      sortDraggingRef.current ||
-      menuOpenRef.current ||
-      moreOpenRef.current ||
-      pinPopOpenRef.current
-    ) {
-      return
-    }
-    cardShouldOpenRef.current = true
-    cancelCardOpen()
-    cardOpenTimerRef.current = setTimeout(() => {
-      cardOpenTimerRef.current = null
-      if (
-        !cardShouldOpenRef.current ||
-        sortDraggingRef.current ||
-        menuOpenRef.current ||
-        moreOpenRef.current ||
-        pinPopOpenRef.current ||
-        badgeInUse(row.current)
-      ) {
-        return
-      }
-      outputsPrefetch.cancel()
-      if (cardMountedRef.current) setCardOpen(true)
-      else setCardMounted(true)
-    }, HOVER_CARD_OPEN_DELAY_MS)
-  }, [cancelCardClose, cancelCardOpen, outputsPrefetch])
-
-  const scheduleCardClose = useCallback(() => {
-    cardShouldOpenRef.current = false
-    cancelCardOpen()
-    if (!cardOpenRef.current) {
-      if (cardMountedRef.current) setCardMounted(false)
-      return
-    }
-    cancelCardClose()
-    cardCloseTimerRef.current = setTimeout(() => {
-      cardCloseTimerRef.current = null
-      setCardOpen(false)
-    }, HOVER_CARD_CLOSE_DELAY_MS)
-  }, [cancelCardOpen, cancelCardClose])
-
-  // Dismiss any open row menu portal when the narrow sidebar drawer closes or main navigation
-  // changes so stale menus never linger over the active session.
-  useEffect(() => {
-    if (!menuOpen && !moreOpen) return
-    return useViewStore.subscribe((state, previous) => {
-      if ((!state.sidebarDrawer && previous.sidebarDrawer) || state.main !== previous.main) {
-        cancelCardTimers()
-        setMenuOpen(false)
-        setMoreOpen(false)
-        setCardOpen(false)
-      }
-    })
-  }, [menuOpen, moreOpen, cancelCardTimers])
-
-  const handleContextOpenChange = (open: boolean, details?: { event?: Event }) => {
-    if (open) {
-      outputsPrefetch.cancel()
-      cancelCardTimers()
-      setCardOpen(false)
-    }
-    if (open && (details?.event?.type?.startsWith('touch') || touchingRef.current)) {
-      suppressClickUntilRef.current = performance.now() + TOUCH_LONG_PRESS_CLICK_SUPPRESS_MS
-    }
-    setMenuOpen(open)
-  }
-
-  const openContextMenuAt = (x: number, y: number, isTouch: boolean, nativeEvent?: Event) => {
-    setContextAnchor(pointAnchor(x, y, isTouch ? 10 : 0))
-    handleContextOpenChange(true, nativeEvent ? { event: nativeEvent } : undefined)
-  }
+  useEffect(() => cancelLongPress, [cancelLongPress])
 
   const menuFinalFocus = () => (rename.menu.finalFocus() ? (buttonRef.current ?? true) : false)
   const ownHints = useRenameHints(rename.renaming)
@@ -625,6 +458,43 @@ export const SessionRow = memo(function SessionRow({
     (hasSubagentBadge ? BADGE_SUBAGENT : 0) |
     BADGE_REMINDER
   const badgeOpen = (badgeMask & activeBadgeBits) !== 0
+  const { cardOpen, dismissCard, scheduleCardOpen, scheduleCardClose } = useSessionPreview(
+    { summary, cache, status },
+    buttonRef,
+    row,
+    outputsPrefetch.cancel,
+    sortState.dragging || menuOpen || moreOpen || pinPopOpen || badgeOpen || rename.renaming,
+  )
+
+  // Dismiss any open row menu portal when the narrow sidebar drawer closes or main navigation
+  // changes so stale menus never linger over the active session.
+  useEffect(() => {
+    if (!menuOpen && !moreOpen) return
+    return useViewStore.subscribe((state, previous) => {
+      if ((!state.sidebarDrawer && previous.sidebarDrawer) || state.main !== previous.main) {
+        dismissCard()
+        setMenuOpen(false)
+        setMoreOpen(false)
+      }
+    })
+  }, [menuOpen, moreOpen, dismissCard])
+
+  const handleContextOpenChange = (open: boolean, details?: { event?: Event }) => {
+    if (open) {
+      outputsPrefetch.cancel()
+      dismissCard()
+    }
+    if (open && (details?.event?.type?.startsWith('touch') || touchingRef.current)) {
+      suppressClickUntilRef.current = performance.now() + TOUCH_LONG_PRESS_CLICK_SUPPRESS_MS
+    }
+    setMenuOpen(open)
+  }
+
+  const openContextMenuAt = (x: number, y: number, isTouch: boolean, nativeEvent?: Event) => {
+    setContextAnchor(pointAnchor(x, y, isTouch ? 10 : 0))
+    handleContextOpenChange(true, nativeEvent ? { event: nativeEvent } : undefined)
+  }
+
   const pinScope = sessionPinScope(summary)
   const projectPinned = pinScope === 'project'
   const showProjectPinMark = Boolean(indent) && !context && !branch && projectPinned
@@ -760,40 +630,28 @@ export const SessionRow = memo(function SessionRow({
   const worktreeMark = summary.worktree && (
     <WorktreeRowMark
       worktree={summary.worktree}
-      onOpen={() => {
-        cancelCardTimers()
-        setCardOpen(false)
-      }}
+      onOpen={dismissCard}
       onPopupOpenChange={(open) => setBadgeOpen(BADGE_WORKTREE, open)}
     />
   )
   const pullsMark = hasPrBadge && (
     <PrBadge
       summary={summary}
-      onOpen={() => {
-        cancelCardTimers()
-        setCardOpen(false)
-      }}
+      onOpen={dismissCard}
       onPopupOpenChange={(open) => setBadgeOpen(BADGE_PR, open)}
     />
   )
   const subagentsMark = hasSubagentBadge && (
     <SubagentBadge
       subagents={nonSwarmSubagents}
-      onOpen={() => {
-        cancelCardTimers()
-        setCardOpen(false)
-      }}
+      onOpen={dismissCard}
       onPopupOpenChange={(open) => setBadgeOpen(BADGE_SUBAGENT, open)}
     />
   )
   const clock = reminder && (
     <RowClock
       reminder={reminder}
-      onOpen={() => {
-        cancelCardTimers()
-        setCardOpen(false)
-      }}
+      onOpen={dismissCard}
       onPopupOpenChange={(open) => setBadgeOpen(BADGE_REMINDER, open)}
     />
   )
@@ -879,8 +737,7 @@ export const SessionRow = memo(function SessionRow({
               onClick={(event) => {
                 event.stopPropagation()
                 outputsPrefetch.cancel()
-                cancelCardTimers()
-                setCardOpen(false)
+                dismissCard()
                 openNewSubSession(summary, summary.agentId)
               }}
               onDoubleClick={(event) => event.stopPropagation()}
@@ -1050,13 +907,12 @@ export const SessionRow = memo(function SessionRow({
       }}
       onPointerDown={(event) => {
         outputsPrefetch.cancel()
-        cancelCardTimers()
-        setCardOpen(false)
+        dismissCard()
         if (event.pointerType === 'mouse') suppressClickUntilRef.current = 0
       }}
       onClick={(event) => {
         outputsPrefetch.cancel()
-        cancelCardTimers()
+        dismissCard()
         if (
           suppressClickUntilRef.current > 0 &&
           performance.now() <= suppressClickUntilRef.current
@@ -1070,7 +926,6 @@ export const SessionRow = memo(function SessionRow({
         if (pick(event)) return
         setMenuOpen(false)
         setMoreOpen(false)
-        setCardOpen(false)
         if (summary.origin === 'bot_main' && summary.bot?.botId) {
           openBotChat(summary.bot.botId, summary.id, firstWaiting(summary.id) ?? null)
         } else {
@@ -1093,8 +948,7 @@ export const SessionRow = memo(function SessionRow({
         if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
           event.preventDefault()
           outputsPrefetch.cancel()
-          cancelCardTimers()
-          setCardOpen(false)
+          dismissCard()
           setMoreOpen(true)
           return
         }
@@ -1205,8 +1059,7 @@ export const SessionRow = memo(function SessionRow({
   const toggleMore = (open: boolean) => {
     if (open) {
       outputsPrefetch.cancel()
-      cancelCardTimers()
-      setCardOpen(false)
+      dismissCard()
     }
     setMoreOpen(open)
   }
@@ -1265,8 +1118,7 @@ export const SessionRow = memo(function SessionRow({
         archive: archiveTool
           ? () => {
               outputsPrefetch.cancel()
-              cancelCardTimers()
-              setCardOpen(false)
+              dismissCard()
               quickArchiveSession(summary)
             }
           : null,
@@ -1275,8 +1127,7 @@ export const SessionRow = memo(function SessionRow({
           hasSubDraft && !away
             ? () => {
                 outputsPrefetch.cancel()
-                cancelCardTimers()
-                setCardOpen(false)
+                dismissCard()
                 openNewSubSession(summary, summary.agentId)
               }
             : null,
@@ -1320,7 +1171,6 @@ export const SessionRow = memo(function SessionRow({
     !moreMounted &&
     !pinPopOpen &&
     !cardOpen &&
-    !cardMounted &&
     !badgeOpen &&
     !deleting &&
     !archivePending &&
@@ -1432,41 +1282,6 @@ export const SessionRow = memo(function SessionRow({
         ) : (
           <>
             {drawn ?? button}
-            {cardMounted && (
-              <HoverCard
-                open={cardOpen && !sortState.dragging}
-                // A badge's own card stands in for the row's, so only one shows at a time.
-                onOpenChange={(open) => {
-                  if (open) outputsPrefetch.cancel()
-                  else cancelCardTimers()
-                  setCardOpen(open && !sortState.dragging && !badgeInUse(row.current))
-                }}
-                onOpenChangeComplete={(open) => {
-                  if (!open) setCardMounted(false)
-                }}
-              >
-                <HoverCardContent
-                  anchor={buttonRef}
-                  side="right"
-                  align="start"
-                  sideOffset={10}
-                  alignOffset={-4}
-                  onPointerEnter={cancelCardClose}
-                  onPointerLeave={scheduleCardClose}
-                  className="w-[calc(340px*var(--ui-scale))] p-0"
-                >
-                  <SessionCard
-                    summary={summary}
-                    cache={cache}
-                    status={status}
-                    onOpen={() => {
-                      cancelCardTimers()
-                      setCardOpen(false)
-                    }}
-                  />
-                </HoverCardContent>
-              </HoverCard>
-            )}
             {menuMounted && contextAnchor && (
               <DropdownMenu
                 open={menuOpen}
@@ -1516,8 +1331,7 @@ export const SessionRow = memo(function SessionRow({
                         return
                       }
                       outputsPrefetch.cancel()
-                      cancelCardTimers()
-                      setCardOpen(false)
+                      dismissCard()
                       setMoreOpen(true)
                     }}
                   >
@@ -1537,8 +1351,7 @@ export const SessionRow = memo(function SessionRow({
                     onOpenChange={(nextOpen) => {
                       if (nextOpen) {
                         outputsPrefetch.cancel()
-                        cancelCardTimers()
-                        setCardOpen(false)
+                        dismissCard()
                       }
                       setPinPopOpen(nextOpen)
                     }}
@@ -1553,8 +1366,7 @@ export const SessionRow = memo(function SessionRow({
                       aria-label={t('row.archive')}
                       onClick={() => {
                         outputsPrefetch.cancel()
-                        cancelCardTimers()
-                        setCardOpen(false)
+                        dismissCard()
                         quickArchiveSession(summary)
                       }}
                       className="ui-as-chat-row__tool ui-as-chat-row__archive"

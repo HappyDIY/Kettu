@@ -26,6 +26,7 @@ function HoverCardTrigger({ ...props }: PreviewCardPrimitive.Trigger.Props) {
 
 function HoverCardContent({
   className,
+  positionerClassName,
   side = 'bottom',
   sideOffset = 4,
   align = 'center',
@@ -35,7 +36,7 @@ function HoverCardContent({
   collisionPadding,
   collisionAvoidance,
   ...props
-}: PreviewCardPrimitive.Popup.Props &
+}: PreviewCardPrimitive.Popup.Props & { positionerClassName?: string } &
   Pick<
     PreviewCardPrimitive.Positioner.Props,
     | 'align'
@@ -78,7 +79,10 @@ function HoverCardContent({
           collisionBoundary={collisionBoundary}
           collisionPadding={collisionPadding ?? menuCollisionPadding}
           collisionAvoidance={collisionAvoidance}
-          className="isolate z-(--layer-menu) has-[>.pointer-events-none]:pointer-events-none app-region-no-drag"
+          className={cn(
+            'isolate z-(--layer-menu) has-[>.pointer-events-none]:pointer-events-none app-region-no-drag',
+            positionerClassName,
+          )}
         >
           {themed ? (
             <ThemedPopup

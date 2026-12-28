@@ -61,6 +61,7 @@ import { useInboxUiStore } from '@renderer/features/inbox/inbox-store'
 import { RequestBar } from '@renderer/features/inbox/request-bar'
 import { SidebarList, SidebarNotices } from '@renderer/features/sidebar/app-sidebar'
 import { GroupFolderDialog } from '@renderer/features/sidebar/group-folder-dialog'
+import { SessionPreviewProvider } from '@renderer/features/sidebar/session-preview'
 import { SidebarHeadActions } from '@renderer/features/sidebar/sidebar-head-actions'
 import { WindowBottom } from '@renderer/features/theme-components/window-bottom'
 import { useSidebarNav } from '@renderer/features/sidebar/sidebar-nav'
@@ -694,7 +695,9 @@ const SIDEBAR_HEAD_ACTIONS = <SidebarHeadActions place="drawer" />
 const HOST_SWITCHER = <HostSwitcher />
 const SIDEBAR_LIST = (
   <MenuLook value="kettu">
-    <SidebarList />
+    <SessionPreviewProvider>
+      <SidebarList />
+    </SessionPreviewProvider>
   </MenuLook>
 )
 const SIDEBAR_NOTICES = (
@@ -707,7 +710,9 @@ const SIDEBAR_NOTICES = (
 )
 const ACTIVITY_SIDEBAR_BODY = (
   <MenuLook value="kettu">
-    <ActivitySidebarBody />
+    <SessionPreviewProvider>
+      <ActivitySidebarBody />
+    </SessionPreviewProvider>
   </MenuLook>
 )
 const EMPTY_NAV: ShellNavItem[] = []
