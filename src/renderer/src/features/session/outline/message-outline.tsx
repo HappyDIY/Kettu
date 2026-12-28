@@ -30,6 +30,7 @@ import { usePaneFocused } from '@renderer/features/split/pane-context'
 import { askFindMatch, useFindStore } from '@renderer/stores/find'
 import { useThreadsStore } from '@renderer/stores/threads'
 import type { ThreadJumps } from '../thread'
+import { threadFrame } from '../thread-frame'
 import { BackgroundDots, TurnDots } from '../turn-dots'
 import {
   copyOutlinePrompt,
@@ -578,7 +579,7 @@ export const MessageOutline = memo(function MessageOutline({
       typeof window !== 'undefined' && Number.isFinite(window.innerHeight) && window.innerHeight > 0
         ? window.innerHeight
         : null
-    const viewRect = viewport.current?.getBoundingClientRect()
+    const viewRect = viewport.current && threadFrame(viewport.current).getBoundingClientRect()
     const viewHeight = viewRect?.height ?? 0
     let top: number
     let bottom: number

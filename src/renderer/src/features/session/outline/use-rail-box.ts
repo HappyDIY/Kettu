@@ -1,6 +1,7 @@
 import { useEffect, useState, type RefObject } from 'react'
 import { createShellResizeDeferrer } from '@renderer/features/shell/shell-resize'
 import { onThemeStyleChange } from '@renderer/lib/theme-style'
+import { threadFrame } from '../thread-frame'
 import { railDensity, type RailDensity } from './rail'
 
 export interface RailBox {
@@ -22,11 +23,12 @@ export function useRailBox(
 ): RailBox {
   const [box, setBox] = useState<RailBox>({ height: 0, density: 'compact' })
   useEffect(() => {
-    const view = viewport.current
+    const scroller = viewport.current
     const column = content.current
-    if (!view || !column) return
+    if (!scroller || !column) return
+    const view = threadFrame(scroller)
     const slot = column.parentElement
-    const hasSlot = Boolean(slot && slot !== view)
+    const hasSlot = Boolean(slot && slot !== scroller)
 
     let viewContentH: number | null = null
     let viewBorderW: number | null = null

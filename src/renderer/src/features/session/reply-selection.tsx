@@ -23,6 +23,7 @@ import { useSessionsStore } from '@renderer/stores/sessions'
 import { useSettingsStore } from '@renderer/stores/settings'
 import { useThreadsStore } from '@renderer/stores/threads'
 import { isBotBoardPanel, useViewStore } from '@renderer/stores/view'
+import { threadFrame } from './thread-frame'
 import { useSessionHost } from './entries/session-host'
 import { getCachedOutline } from './outline/outline-cache'
 import { wholeOffsets } from './markdown/chunk-window'
@@ -114,7 +115,7 @@ function readSelection(root: HTMLElement, scroller: HTMLElement | null): Passage
   const text = formulas?.plain.trim() ?? selected
   const copy = formulas?.range ?? range.cloneRange()
   const place = wholeOffsets(source, copy, passageOffsets(source, copy))
-  const bounds = scroller?.isConnected ? scroller.getBoundingClientRect() : null
+  const bounds = scroller?.isConnected ? threadFrame(scroller).getBoundingClientRect() : null
   return {
     text,
     selected,
@@ -135,7 +136,9 @@ function rectOf(passage: Passage): DOMRect {
 
 function anchorRectOf(passage: Passage): DOMRect {
   if (!passage.range.collapsed) {
-    const bounds = passage.viewport?.isConnected ? passage.viewport.getBoundingClientRect() : null
+    const bounds = passage.viewport?.isConnected
+      ? threadFrame(passage.viewport).getBoundingClientRect()
+      : null
     passage.anchorRect = rangeAnchorRect(passage.range, bounds)
   }
   return passage.anchorRect
@@ -369,7 +372,7 @@ export function ReplyToSelection({
     const scroller = viewport.current
     if (!passage || !scroller) return
     const check = () => {
-      const bounds = scroller.getBoundingClientRect()
+      const bounds = threadFrame(scroller).getBoundingClientRect()
       const rect = rectOf(passage)
       setVisible(rect.bottom > bounds.top && rect.top < bounds.bottom)
     }

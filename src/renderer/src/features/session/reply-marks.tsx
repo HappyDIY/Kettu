@@ -7,6 +7,7 @@ import {
   useReplyComments,
   useReplyCommentsStore,
 } from '@renderer/stores/reply-comments'
+import { threadFrame } from './thread-frame'
 import type { ThreadJumps } from './thread'
 import { useJumpToMessage } from './outline/use-jump'
 import { holdWhole } from './markdown/chunk-window'
@@ -187,8 +188,8 @@ export function ReplyMarks({
           range?.getBoundingClientRect() ??
           (options?.fallbackToMessage ? message.getBoundingClientRect() : undefined)
         if (!rect) return false
-        const bounds = view.getBoundingClientRect()
-        const top = view.scrollTop + rect.top - bounds.top - view.clientHeight / 3
+        const bounds = threadFrame(view).getBoundingClientRect()
+        const top = view.scrollTop + rect.top - bounds.top - bounds.height / 3
         letSmoothScroll(view)
         view.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
         if (

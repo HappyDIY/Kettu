@@ -28,6 +28,7 @@ import { clearFindReveal, revealFindEntry, showFind, useFindStore } from '@rende
 import { useThreadsStore } from '@renderer/stores/threads'
 import { useJumpToMessage } from '../outline/use-jump'
 import type { ThreadJumps } from '../thread'
+import { threadFrame } from '../thread-frame'
 import { drawsDiff, watchDiffs } from './find-diffs'
 import { clearMarks, entryMatchesOf, findEntryElement, setMarks } from './find-marks'
 import {
@@ -343,7 +344,7 @@ export function FindInSession({
       clearMarks(owner.current)
       return
     }
-    const box = view.getBoundingClientRect()
+    const box = threadFrame(view).getBoundingClientRect()
     const top = box.top - box.height
     const bottom = box.bottom + box.height
     const others: Range[] = []
@@ -419,7 +420,7 @@ export function FindInSession({
     const found = entryMatchesOf(item, activeWords)
     if (found.length === 0 || drawsDiff(item)) {
       const rect = item.getBoundingClientRect()
-      const box = view.getBoundingClientRect()
+      const box = threadFrame(view).getBoundingClientRect()
       if (rect.height > 0 && (rect.top < box.top + EDGE || rect.bottom > box.bottom - EDGE)) {
         view.scrollTo({
           top: view.scrollTop + rect.top - box.top - box.height / 3,
@@ -438,7 +439,7 @@ export function FindInSession({
     const range = found[resolvedIndex]![0]!
     for (let pass = 0; pass < REVEAL_PASSES; pass++) {
       const rect = range.getBoundingClientRect()
-      const box = view.getBoundingClientRect()
+      const box = threadFrame(view).getBoundingClientRect()
       if (rect.height === 0) {
         item.scrollIntoView({ block: 'start', behavior: 'instant' })
         continue

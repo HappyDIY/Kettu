@@ -22,6 +22,42 @@
   --text-prose: var(--thread-prose-size);
   --ui-tcc-sticky-top: 0px;
 }
+/* Keep the frame, its jump button and its outline in place. Only the scrollport extends
+   under the composer. Matching padding keeps the same scroll range and last-message gap. */
+@property --composer-overlap {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+.ks-session-stage__main[data-floating-composer] {
+  > .ks-composer-gutter {
+    position: relative;
+  }
+  > .ks-session-stage__body {
+    --composer-overlap: inherit;
+  }
+  > .ks-session-stage__body > .ks-thread {
+    --composer-overlap: inherit;
+    overflow: visible;
+    clip-path: inset(0 0 calc(-1 * var(--composer-overlap)));
+
+    > [data-slot='message-scroller-viewport'] {
+      --composer-overlap: inherit;
+      flex-grow: 1;
+      margin-bottom: calc(-1 * var(--composer-overlap));
+      padding-bottom: var(--composer-overlap);
+      scroll-padding-bottom: var(--composer-overlap);
+    }
+    > [data-slot='message-scroller-viewport']::-webkit-scrollbar-track:vertical {
+      --composer-overlap: inherit;
+      margin-bottom: var(--composer-overlap);
+    }
+    &::after {
+      --composer-overlap: inherit;
+      bottom: calc(-1 * var(--composer-overlap));
+    }
+  }
+}
 /* Hide the 28 px top scroll fade while a sticky header is pinned at the viewport top edge. */
 .ks-thread[data-sticky-active]::before {
   visibility: hidden;

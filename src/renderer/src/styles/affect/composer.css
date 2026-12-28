@@ -19,6 +19,39 @@
   max-width: none;
 }
 
+/* One backdrop behind the tray, writing field and footer. Keep the filter off the
+   composer itself so it does not become the containing block for positioned menus. */
+@media (prefers-reduced-transparency: no-preference) {
+  .ks-session-stage__main[data-floating-composer] > .ks-composer-gutter {
+    .kettu-composer > .ui-ccc > .ui-ccc__body {
+      background: transparent;
+
+      &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        pointer-events: none;
+      }
+      > .ui-ccc__write {
+        background: color-mix(in srgb, var(--ui-ccc-card) 35%, transparent);
+      }
+    }
+
+    .kettu-composer > .ui-ccc > .ui-ccc__body::before,
+    .ks-ext-widget,
+    .ks-ext-status__pill,
+    .ks-tray[data-open] .ks-tray__stack,
+    .kettu-queue__card,
+    .kettu-queue-error,
+    .kettu-cache-notice {
+      background-color: color-mix(in srgb, var(--popover) 72%, transparent);
+      backdrop-filter: blur(var(--blur-strong)) saturate(150%);
+    }
+  }
+}
+
 /* A failed queue action, above the cards and moving up with them as they fan out. */
 .kettu-queue-error {
   position: relative;

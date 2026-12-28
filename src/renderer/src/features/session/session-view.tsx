@@ -111,6 +111,7 @@ import { SignIn } from './sign-in'
 import { BotWorkBar } from './bot-work-bar'
 import { SubagentBar } from './subagent-bar'
 import { Thread } from './thread'
+import { observeComposerColumn } from './thread-frame'
 import { ThreadWidthGrips } from './thread-width-grips'
 import { awaitsAnswer } from './turn-phase'
 import { useSessionView } from './use-thread'
@@ -580,6 +581,8 @@ function SessionBody({
   // Treat null and undefined identically as the default composer so selection actions match it.
   const hasCustomComposer = composer !== null && composer !== undefined
 
+  const floatingComposer = takesMessages && !lockedBar && !hasCustomComposer
+
   let body
   if (!session && away) {
     body = (
@@ -692,7 +695,10 @@ function SessionBody({
             gutter={gutter}
             composerGutterRef={composerGutterRef}
           >
-            <div className="ks-session-stage__main flex min-h-0 min-w-0 flex-1 flex-col">
+            <div
+              className="ks-session-stage__main flex min-h-0 min-w-0 flex-1 flex-col"
+              data-floating-composer={floatingComposer || undefined}
+            >
               <ProjectPathContext value={folder}>
                 <WorkspaceFoldersContext value={workspaceFolders}>
                   <BotGrantedFoldersContext
@@ -737,6 +743,7 @@ function SessionBody({
                   }
                 >
                   <div
+                    ref={floatingComposer ? observeComposerColumn : undefined}
                     data-thread-column=""
                     className="ks-composer-column mx-auto flex min-h-0 w-full max-w-(--thread-column) flex-col gap-2"
                   >
