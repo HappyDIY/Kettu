@@ -34,7 +34,7 @@ import { SWARM_ICON } from '@renderer/features/swarm/swarm-icon'
 import { isSwarmToolEntry } from '@renderer/features/swarm/swarm-model'
 import { toolMedia } from '../media/named'
 import { toolTime } from '../tool-times'
-import { toolLabel, toolStep } from './helpers'
+import { toolLabel, toolStep, webSources } from './helpers'
 import { drawingOfEntry, entryPictures, type RowPicture } from './row-pictures'
 import { hasCommandContent } from './shell'
 
@@ -63,8 +63,25 @@ export const toolCallStatus = (status: ToolEntry['status']): ToolCallStatus =>
         ? 'cancelled'
         : 'running'
 
+export type RailTone = 'thought' | 'web' | 'tool' | 'note'
+
+export function toolRailTone(entry: ToolEntry): RailTone {
+  // Before sources arrive, the host title distinguishes web searches from local ones.
+  if (entry.toolKind === 'search' || entry.toolKind === 'fetch') {
+    if (
+      /^(?:web[ _-]?search|searched the web|网页搜索|已搜索网页)(?:[:： ]|$)/i.test(entry.title)
+    ) {
+      return 'web'
+    }
+    if (entry.toolKind === 'fetch' && entry.title.startsWith('Search "')) return 'web'
+    if (entry.toolKind === 'search' && webSources(entry)) return 'web'
+  }
+  return 'tool'
+}
+
 /** A step's card facts: its glyph, status and, when this window saw it, its time. */
 export interface StepFacts {
+  railTone?: RailTone
   glyph: IconSvgElement
   status: ToolCallStatus
   startedAt?: number
@@ -86,6 +103,7 @@ export function stepFacts(sessionId: string, entry: ThreadEntry): StepFacts | nu
     const effectiveKind: ToolKind =
       entry.toolKind === 'execute' && isMcpToolDisplay(entry) ? 'other' : entry.toolKind
     return {
+      railTone: toolRailTone(entry),
       glyph: drawing
         ? Image01Icon
         : isSwarmToolEntry(entry)
@@ -99,6 +117,7 @@ export function stepFacts(sessionId: string, entry: ThreadEntry): StepFacts | nu
   }
   if (entry.kind === 'thought') {
     return {
+      railTone: 'thought',
       glyph: AiBrain01Icon,
       status: entry.streaming ? 'running' : 'success',
       duration: entry.durationMs,

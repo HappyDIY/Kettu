@@ -755,7 +755,7 @@ button.ks-tool-file:hover .ks-tool-file__name {
   }
 }
 
-/* A step: a row with no card. Its open card and body sit at `--ks-card-x`, which stays constant
+/* A step's open card and body sit at `--ks-card-x`, which stays constant
    across open/close toggles so toggling `[data-open]` never cascades an inherited custom property
    across long body subtrees or shifts `.ui-tcc__sections` inline width frame-by-frame. On its own,
    the closed header hover well reaches 10 px left and slides to 0 px on open; on a run's rail the
@@ -1336,12 +1336,68 @@ button.ks-tool-file:hover .ks-tool-file__name {
   margin-bottom: 0;
 }
 
-/* The rail: a line from each dot to the next, and the dots ringed in the sheet's color so the
-   line breaks around them. A failed step's dot is red, a cancelled one gray, and a running one
-   larger in the accent with a soft pulse. The dots hang off the row, whose rise animation makes it
-   their containing block, so they are placed from the row back across its margin. */
+/* Each row draws to the next dot, even across virtualized blocks. Pass the destination
+   from the run so a new step does not trigger sibling selector checks on the whole list. */
+.ks-thread .ui-tcc-group__list > :is(.ui-tcc, .ks-fold-note, .ks-fold-row) {
+  --ks-rail-from: var(--thread-rail-tool);
+  --ks-rail-to: var(--thread-rail-tool);
+  &.ks-rail-thought {
+    --ks-rail-from: var(--thread-rail-thought);
+  }
+  &.ks-rail-web {
+    --ks-rail-from: var(--thread-rail-web);
+  }
+  &:is(.ks-fold-note, .ks-fold-row) {
+    --ks-rail-from: var(--thread-rail);
+  }
+  &.ks-rail-to-thought {
+    --ks-rail-to: var(--thread-rail-thought);
+  }
+  &.ks-rail-to-web {
+    --ks-rail-to: var(--thread-rail-web);
+  }
+  &.ks-rail-to-note {
+    --ks-rail-to: var(--thread-rail);
+  }
+}
+/* Tint the whole header, including actions and time. The inset leaves
+   space between steps without changing the row height used by virtualized runs. */
+.ks-thread .ui-tcc-group__list > .ui-tcc > .ui-tcc__top {
+  --ks-step-ink: light-dark(
+    color-mix(in oklab, var(--ks-rail-from) 64%, var(--thread-ink)),
+    color-mix(in oklab, var(--ks-rail-from) 78%, var(--thread-ink))
+  );
+  --ks-step-detail: color-mix(in oklab, var(--ks-step-ink) 58%, var(--thread-text));
+
+  & > .ui-tcc__head::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: calc(var(--space-1) / 2) 0;
+    pointer-events: none;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--ks-rail-from) 10%, transparent);
+  }
+  & .ui-tcc__icon {
+    background: none;
+    box-shadow: none;
+    color: var(--ks-step-ink);
+  }
+  & .ui-tcc__name {
+    color: var(--ks-step-ink);
+    font-weight: var(--font-weight-medium);
+  }
+  & .ui-tcc__summary {
+    color: var(--ks-step-detail);
+  }
+}
+.ks-thread .ui-tcc-group__list > .ui-tcc:not([data-status='error']) > .ui-tcc__top .ui-tcc__time {
+  color: var(--ks-step-ink);
+}
+/* The dots hang off the row, whose rise animation makes it their containing block. */
 .ks-thread .ui-tcc-group__list > .ui-tcc:not(:last-child)::before,
 .ks-thread .ks-step-block:not(:last-child) > .ui-tcc:last-child::before,
+.ks-thread .ui-tcc-group__list > :is(.ks-fold-note, .ks-fold-row):not(:last-child)::before,
 .ks-thread .ui-tcc-group__list > .ui-tcc > .ui-tcc__top::after,
 .ks-thread .ui-tcc-group__list > .ui-tcc[data-status='running'] > .ui-tcc__top::before {
   content: '';
@@ -1349,14 +1405,15 @@ button.ks-tool-file:hover .ks-tool-file__name {
   pointer-events: none;
 }
 .ks-thread .ui-tcc-group__list > .ui-tcc:not(:last-child)::before,
-.ks-thread .ks-step-block:not(:last-child) > .ui-tcc:last-child::before {
+.ks-thread .ks-step-block:not(:last-child) > .ui-tcc:last-child::before,
+.ks-thread .ui-tcc-group__list > :is(.ks-fold-note, .ks-fold-row):not(:last-child)::before {
   z-index: 1;
   top: 15px;
   bottom: -15px;
   left: calc(var(--ks-rail-x) - 0.75px);
   width: 1.5px;
   border-radius: calc(var(--radius) / 6);
-  background: var(--thread-rail);
+  background: linear-gradient(in oklch shorter hue, var(--ks-rail-from), var(--ks-rail-to));
   transform-origin: top;
 }
 .ks-thread .ui-tcc-group__list > .ui-tcc > .ui-tcc__top::after {
@@ -1366,14 +1423,14 @@ button.ks-tool-file:hover .ks-tool-file__name {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--thread-rail);
+  background: var(--ks-rail-from);
   box-shadow: 0 0 0 2px var(--bg-app);
 }
 .ks-thread .ui-tcc-group__list > .ui-tcc[data-status='error'] > .ui-tcc__top::after {
-  background: var(--ui-tcc-red);
+  outline: var(--border-width-strong) solid var(--ui-tcc-red);
 }
 .ks-thread .ui-tcc-group__list > .ui-tcc[data-status='cancelled'] > .ui-tcc__top::after {
-  background: var(--ui-tcc-faint);
+  outline: var(--border-width-strong) solid var(--ui-tcc-faint);
 }
 .ks-thread .ui-tcc-group__list > .ui-tcc[data-status='running'] > .ui-tcc__top::after,
 .ks-thread .ui-tcc-group__list > .ui-tcc[data-status='running'] > .ui-tcc__top::before {
@@ -1382,7 +1439,7 @@ button.ks-tool-file:hover .ks-tool-file__name {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--control-on);
+  background: var(--ks-rail-from);
 }
 .ks-thread .ui-tcc-group__list > .ui-tcc[data-status='running'] > .ui-tcc__top::before {
   z-index: 1;
@@ -1775,22 +1832,10 @@ button.ks-tool-file:hover .ks-tool-file__name {
   padding-top: 5px;
   padding-bottom: 9px;
 }
-.ks-thread .ui-tcc-group__list > :is(.ks-fold-note, .ks-fold-row):not(:last-child)::before,
 .ks-thread .ui-tcc-group__list > :is(.ks-fold-note[data-kind='message'], .ks-fold-row)::after {
   content: '';
   position: absolute;
   pointer-events: none;
-}
-.ks-thread .ui-tcc-group__list > :is(.ks-fold-note, .ks-fold-row):not(:last-child)::before {
-  z-index: 1;
-  top: 0;
-  bottom: -11px;
-  left: calc(var(--ks-rail-x) - 0.75px);
-  width: 1.5px;
-  border-radius: calc(var(--radius) / 6);
-  background: var(--thread-rail);
-}
-.ks-thread .ui-tcc-group__list > :is(.ks-fold-note[data-kind='message'], .ks-fold-row)::after {
   z-index: 2;
   top: 11px;
   left: calc(var(--ks-rail-x) - 4px);
@@ -1798,7 +1843,7 @@ button.ks-tool-file:hover .ks-tool-file__name {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--thread-rail);
+  background: var(--ks-rail-from);
   box-shadow: 0 0 0 2px var(--bg-app);
 }
 .ks-thread .ui-tcc-group__list > .ks-fold-note[data-kind='message']::after {

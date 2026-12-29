@@ -224,6 +224,8 @@ export function StepCard({
   labels,
   note,
   rail = false,
+  railTone = 'tool',
+  railTo = 'tool',
   revealSources = false,
   status: ownStatus,
   startedAt,
@@ -240,6 +242,7 @@ export function StepCard({
   labels: Partial<ToolCallLabels>
   note?: string
   rail?: boolean
+  railTo?: StepFacts['railTone']
   /** A manually opened web search group reveals its sources on the first click. */
   revealSources?: boolean
   icon: ReactNode
@@ -294,6 +297,8 @@ export function StepCard({
     chevron: rail ? ('after' as const) : ('before' as const),
     className:
       cn(
+        rail && `ks-rail-${railTone}`,
+        rail && `ks-rail-to-${railTo}`,
         fresh && 'ks-step-new',
         leads && 'ks-step-leads',
         opening && 'ks-step-opening',

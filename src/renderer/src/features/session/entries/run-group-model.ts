@@ -90,6 +90,7 @@ function sameStepFacts(a: StepFacts | null, b: StepFacts | null): boolean {
   if (a === b) return true
   if (!a || !b) return false
   return (
+    a.railTone === b.railTone &&
     a.glyph === b.glyph &&
     a.status === b.status &&
     a.startedAt === b.startedAt &&

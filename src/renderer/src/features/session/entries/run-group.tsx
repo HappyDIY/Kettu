@@ -42,7 +42,7 @@ import {
 import { StepBlock } from './step-block'
 import { BLOCK_STEPS, holdsReader, WINDOWED_STEPS } from './step-window'
 import { StepCard, StepStub } from './tool-call'
-import { useToolCallLabels, type StepFacts } from './tool-call-model'
+import { useToolCallLabels, type RailTone, type StepFacts } from './tool-call-model'
 import { cachedStats, useDiffStats } from './use-diff-stats'
 import {
   expandPrefsKey,
@@ -87,8 +87,15 @@ export interface RunFold {
 }
 
 /** Carries a step's status to the group's line, which reads it off its children. */
-function OwnStep({ children }: { status: StepFacts['status']; children: ReactNode }) {
-  return <div className="ks-fold-row">{children}</div>
+function OwnStep({
+  children,
+  railTo,
+}: {
+  status: StepFacts['status']
+  children: ReactNode
+  railTo: RailTone
+}) {
+  return <div className={`ks-fold-row ks-rail-to-${railTo}`}>{children}</div>
 }
 
 // What an agent's own label for a run names, so the counts after it leave these out.
@@ -157,6 +164,7 @@ const OpenedStep = memo(function OpenedStep({
   labels: Partial<ToolCallLabels>
   note?: string
   rail: boolean
+  railTo: RailTone
   revealSources: boolean
   /** Mounted after the run's first open, below the window, so it takes no entrance. */
   late: boolean
@@ -385,12 +393,35 @@ export const RunGroup = memo(function RunGroup({
     failedSteps.every(({ step }) => step?.kind === 'tool' && step.drawn !== undefined)
 
   const webGroup = !!computed?.webSearch && !fold
+  // The fold's rows go before the step they came before; one whose step is gone goes last.
+  const rowsBefore = new Map<string | null, RunFold['rows'][number][]>()
+  if (fold && opened) {
+    const ids = new Set(snapshot.items.map((item) => item.id))
+    for (const row of fold.rows) {
+      const at = row.before !== null && ids.has(row.before) ? row.before : null
+      const list = rowsBefore.get(at) ?? []
+      list.push(row)
+      rowsBefore.set(at, list)
+    }
+  }
+  const toneAt = (index: number): RailTone => {
+    const item = snapshot.items[index]
+    if (!item || item.kind === 'notice' || fold?.own.has(item.id)) return 'note'
+    return item.facts?.railTone ?? 'tool'
+  }
   const card = (index: number, folded: boolean, late = false) => {
     const item = snapshot.items[index]!
+    const next = snapshot.items[index + 1]
+    const railTo = rowsBefore.has(next?.id ?? null) ? 'note' : toneAt(index + 1)
     if (item.kind === 'notice') {
       if (folded) return null
       return (
-        <div key={item.id} data-entry-id={item.id} className="ks-fold-note" data-kind="other">
+        <div
+          key={item.id}
+          data-entry-id={item.id}
+          className={`ks-fold-note ks-rail-to-${railTo}`}
+          data-kind="other"
+        >
           <NoticeEntry sessionId={sessionId} entryId={item.id} projectPath={projectPath} />
         </div>
       )
@@ -401,7 +432,7 @@ export const RunGroup = memo(function RunGroup({
     const own = fold?.own.get(item.id)
     if (own !== undefined) {
       return (
-        <OwnStep key={item.id} status={rest.status}>
+        <OwnStep key={item.id} status={rest.status} railTo={railTo}>
           {folded ? null : own}
         </OwnStep>
       )
@@ -418,12 +449,11 @@ export const RunGroup = memo(function RunGroup({
         labels={labels}
         note={toolNote(item.id)}
         rail={grouped}
+        railTo={railTo}
         revealSources={webGroup && !long}
         late={late}
         asked={asked.id === item.id ? asked.times : 0}
-        leads={
-          index + 1 < snapshot.items.length && isFresh(sessionId, snapshot.items[index + 1]!.id)
-        }
+        leads={next !== undefined && isFresh(sessionId, next.id)}
       />
     )
   }
@@ -464,21 +494,6 @@ export const RunGroup = memo(function RunGroup({
         ? `${callText}${t('summary.separator')}${thinking}`
         : callText
 
-  // The fold's rows go before the step they came before; one whose step is gone goes last.
-  const rowsBefore = new Map<string | null, ReactNode[]>()
-  if (fold && opened) {
-    const ids = new Set(snapshot.items.map((item) => item.id))
-    for (const row of fold.rows) {
-      const at = row.before !== null && ids.has(row.before) ? row.before : null
-      const list = rowsBefore.get(at) ?? []
-      list.push(
-        <div key={`row:${row.key}`} className="ks-fold-note" data-kind={row.kind}>
-          {row.node}
-        </div>,
-      )
-      rowsBefore.set(at, list)
-    }
-  }
   const children: ReactNode[] = []
   // The steps from here on that go into the next block, by their place among the run's items.
   let block: number[] = []
@@ -504,12 +519,25 @@ export const RunGroup = memo(function RunGroup({
       </StepBlock>,
     )
   }
+  const appendRows = (id: string | null, tone: RailTone): void => {
+    const rows = rowsBefore.get(id)
+    if (!rows) return
+    endBlock()
+    rows.forEach((row, index) => {
+      const railTo = index === rows.length - 1 ? tone : 'note'
+      children.push(
+        <div
+          key={`row:${row.key}`}
+          className={`ks-fold-note ks-rail-to-${railTo}`}
+          data-kind={row.kind}
+        >
+          {row.node}
+        </div>,
+      )
+    })
+  }
   snapshot.items.forEach((item, index) => {
-    const rows = rowsBefore.get(item.id)
-    if (rows) {
-      endBlock()
-      children.push(...rows)
-    }
+    appendRows(item.id, toneAt(index))
     if (inBlocks && item.kind !== 'notice' && item.facts && !fold?.own.has(item.id)) {
       // The run's line reads each step's facts off its children, drawn or not.
       children.push(card(index, true))
@@ -521,7 +549,7 @@ export const RunGroup = memo(function RunGroup({
     children.push(card(index, !opened || index >= shownSteps, index >= lateFrom))
   })
   endBlock()
-  children.push(...(rowsBefore.get(null) ?? []))
+  appendRows(null, 'note')
 
   return (
     <>

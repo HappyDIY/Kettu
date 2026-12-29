@@ -62,8 +62,11 @@
   /* The fox orange of the running turn: its dots, the answer's caret, the step at work. */
   --thread-fox: var(--send);
   --thread-fox-halo: color-mix(in srgb, var(--thread-fox) 18%, transparent);
-  /* The timeline under a run's line: its rail and the dots of finished steps. */
+  /* A run's timeline, with a neutral rail for notes between steps. */
   --thread-rail: color-mix(in srgb, var(--control-on) 50%, var(--bg-app));
+  --thread-rail-thought: #9575bd;
+  --thread-rail-web: #698ed1;
+  --thread-rail-tool: #dd8629;
   --thread-add: var(--ansi-green);
   --thread-del: var(--button-destructive-bg);
   --thread-done: var(--status-dot-live);
@@ -1198,6 +1201,9 @@
     --thread-fox: var(--send);
     --thread-fox-halo: color-mix(in srgb, var(--thread-fox) 24%, transparent);
     --thread-rail: color-mix(in srgb, var(--control-on) 70%, var(--bg-app));
+    --thread-rail-thought: #9575bd;
+    --thread-rail-web: #698ed1;
+    --thread-rail-tool: #dd8629;
     --thread-add: var(--ansi-green);
     --thread-del: color-mix(in srgb, var(--ansi-red) 95%, var(--canvas));
     --thread-done: var(--tray-pos);
@@ -1949,6 +1955,9 @@
   --thread-fox: var(--send);
   --thread-fox-halo: color-mix(in srgb, var(--thread-fox) 24%, transparent);
   --thread-rail: color-mix(in srgb, var(--control-on) 70%, var(--bg-app));
+  --thread-rail-thought: #9575bd;
+  --thread-rail-web: #698ed1;
+  --thread-rail-tool: #dd8629;
   --thread-add: var(--ansi-green);
   --thread-del: color-mix(in srgb, var(--ansi-red) 95%, var(--canvas));
   --thread-done: var(--tray-pos);

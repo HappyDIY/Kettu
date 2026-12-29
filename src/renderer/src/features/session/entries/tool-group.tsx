@@ -9,7 +9,13 @@ import { useEntryAnimation } from '../use-thread'
 import { groupLabel, isWebSearchGroup, toolStep } from './helpers'
 import { RowThumbs } from './row-thumbs'
 import { StepCard, StepStub } from './tool-call'
-import { runPictures, stackedGlyphs, stepFacts, useToolCallLabels } from './tool-call-model'
+import {
+  runPictures,
+  stackedGlyphs,
+  stepFacts,
+  toolRailTone,
+  useToolCallLabels,
+} from './tool-call-model'
 import {
   expandPrefsKey,
   shouldAutoExpandGroup,
@@ -84,6 +90,7 @@ export const ToolGroup = memo(function ToolGroup({
             projectPath={projectPath}
             labels={labels}
             rail
+            railTo={next && toolRailTone(next)}
             revealSources={webGroup}
             leads={next !== undefined && isFresh(sessionId, next.id)}
           />
