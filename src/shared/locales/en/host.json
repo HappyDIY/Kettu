@@ -3012,6 +3012,8 @@
     }
   },
   "project": {
+    "invalidCloneSource": "Enter a valid GitHub repository URL with a name that can be used as a folder.",
+    "clonePartial": "{{reason}} Some files may remain in {{path}}.",
     "notAbsolute": "projectPath must be an absolute path",
     "notExist": "{{path}} does not exist",
     "notFolder": "{{path}} is not a folder",

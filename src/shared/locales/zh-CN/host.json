@@ -2991,6 +2991,8 @@
     }
   },
   "project": {
+    "invalidCloneSource": "请使用有效的 GitHub 仓库链接，仓库名需能用作文件夹名。",
+    "clonePartial": "{{reason}} 部分文件可能保留在 {{path}} 中。",
     "notAbsolute": "项目路径必须是绝对路径",
     "notExist": "{{path}} 不存在",
     "notFolder": "{{path}} 不是文件夹",

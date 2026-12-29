@@ -82,6 +82,7 @@ const ON_DEMAND_WAKE_METHODS: ReadonlySet<string> = new Set([
   'media.open',
   'paths.complete',
   'projects.add',
+  'projects.clone',
   'bots.create',
   'bots.checkFolder',
   'bots.moveIn',

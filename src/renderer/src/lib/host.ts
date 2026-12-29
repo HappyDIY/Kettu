@@ -713,6 +713,7 @@ export function fromHost(
     method === 'projects.list' ||
     method === 'projects.refreshMissing' ||
     method === 'projects.add' ||
+    method === 'projects.clone' ||
     method === 'projects.update' ||
     method === 'projects.rescan' ||
     method === 'projects.archive' ||

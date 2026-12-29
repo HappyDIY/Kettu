@@ -186,6 +186,7 @@ export const HOST_REQUEST_LIMITS: Readonly<Record<HostMethod, number | null>> = 
   'projects.list': HOST_MS,
   'projects.refreshMissing': HOST_MS,
   'projects.add': HOST_MS,
+  'projects.clone': NONE,
   'projects.update': HOST_MS,
   'projects.rescan': HOST_MS,
   'projects.detectIcons': HOST_MS,

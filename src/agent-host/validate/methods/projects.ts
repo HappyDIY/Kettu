@@ -23,6 +23,7 @@ import { invalidParams } from '../../errors'
 import { PROJECT_NAME_MAX, MAX_PROJECT_FOLDERS } from '../../projects'
 import { t } from '../../i18n'
 import { isAbsolutePath } from '../../paths'
+import { githubCloneSource } from '@shared/project-clone'
 import { type ProjectIcon, validateProjectIcon } from '@shared/project-icon'
 import { MAX_IGNORED_REPOSITORIES, normalizeRepositoryPath } from '../../project-repositories'
 import { type ProjectScript, validateProjectScripts } from '@shared/project-scripts'
@@ -321,6 +322,19 @@ export function projectsValidators(
     'projects.add': (params) => {
       const asNew = optionalFlag(fields(params), 'asNew')
       return { ...folder(params), ...(asNew !== undefined ? { asNew } : {}) }
+    },
+    'projects.clone': (params) => {
+      const o = fields(params)
+      const source = githubCloneSource(string(o, 'url', URL_CHARS))
+      if (!source || validateFolderName(source.name, platform)) {
+        throw invalidParams(t('project.invalidCloneSource'))
+      }
+      return {
+        cloneId: string(o, 'cloneId', ID_CHARS),
+        url: source.url,
+        shallow: flag(o, 'shallow'),
+        ...(o.parent !== undefined ? { parent: absolutePath(o, 'parent', platform) } : {}),
+      }
     },
     'projects.update': (params) => {
       const o = fields(params)

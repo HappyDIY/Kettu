@@ -412,6 +412,7 @@ import { parseMcpPaste } from './marketplace/mcp-paste'
 import { importedServer, type ConfiguredMcp, type McpConfigFile } from './marketplace/mcp-config'
 import { findCommand, isExecutableFile, type Env } from './find-command'
 import type { GitServiceApi } from './git/api'
+import { cloneProject } from './git/clone'
 import { createExec, type ExecRunner } from './git/exec'
 import { gitHandlers } from './git/handlers'
 import { GitRetains } from './git/retains'
@@ -11423,6 +11424,15 @@ export class AgentHost {
       'projects.refreshMissing': (params) => projects.recheckMissing(params?.path),
       'projects.add': ({ path, asNew }) =>
         projects.add(path, { own: true, ...(asNew ? { asNew } : {}) }),
+      'projects.clone': (params, { portId }) =>
+        cloneProject(params, {
+          projects,
+          exec: this.execRunner.exec,
+          platform: this.options.platform,
+          home: this.options.homeDir ?? os.homedir(),
+          report: (progress) =>
+            this.hub.send([portId], { type: 'projects.cloneProgress', progress }),
+        }),
       'projects.update': ({ path, folderLink, ...rest }) =>
         projects.update(projects.matchPrimary(path), {
           ...rest,

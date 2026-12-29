@@ -1,4 +1,4 @@
-import { lazySoon } from '@renderer/components/lazy-part'
+import { lazyPart, lazySoon } from '@renderer/components/lazy-part'
 import { PartBoundary } from '@renderer/components/part-boundary'
 import { useState, type DragEvent, type ReactNode } from 'react'
 import {
@@ -41,6 +41,8 @@ const HostFolderDialog = lazySoon(() =>
     default: module.HostFolderDialog,
   })),
 )
+
+const CloneProjectDialog = lazyPart(() => import('./clone-project-dialog'))
 
 /** Locate the session in front; off while the list cannot show it. */
 function LocateItem() {
@@ -179,6 +181,7 @@ export function ProjectsHeadingTools({
   if (pickOpen && !pickMounted) setPickMounted(true)
   // The other computer whose folders are browsed; null until one is picked.
   const [browsing, setBrowsing] = useState<string | null>(null)
+  const [cloning, setCloning] = useState(false)
   const openOn = (hostId: string | null) => {
     if (hostId === null) void openProjectInNewSession()
     else setBrowsing(hostId)
@@ -212,7 +215,12 @@ export function ProjectsHeadingTools({
       type="button"
       tabIndex={-1}
       aria-label={openLabel}
-      title={openLabel}
+      title={t('clone.tooltip')}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        setCloning(true)
+      }}
       data-heading-add=""
       data-folder-target={canDrop ? '' : undefined}
       data-folder-over={canDrop && dragging ? '' : undefined}
@@ -278,6 +286,11 @@ export function ProjectsHeadingTools({
             </DropdownMenuContent>
           )}
         </DropdownMenu>
+      )}
+      {cloning && (
+        <PartBoundary>
+          <CloneProjectDialog hosts={hosts} onClose={() => setCloning(false)} />
+        </PartBoundary>
       )}
       {browsing !== null && (
         <PartBoundary>

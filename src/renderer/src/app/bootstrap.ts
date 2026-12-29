@@ -441,6 +441,9 @@ export function onHostEvent(event: HostEvent, hostId: string | null = null): voi
     case 'projects.deepScanProgress':
       receiveProjectDeepScanProgress(event.progress)
       return
+    case 'projects.cloneProgress':
+      emitAppEvent({ kind: 'project-clone-progress', hostId, progress: event.progress })
+      return
     case 'git.changed':
       receiveGitStatus(event.status)
       return

@@ -53,6 +53,8 @@ export interface ExecOptions {
   stdin?: Buffer | string
   /** Optional abort signal respected while queued and while running. */
   signal?: AbortSignal
+  /** Observe progress as it arrives, without consuming the final diagnostic output. */
+  onStderr?: (chunk: string) => void
 }
 
 /** Never rejects: every outcome is in the result. */
@@ -503,6 +505,9 @@ export function createExec(
           return
         }
         children.add(child)
+        const onStderr = options.onStderr
+        if (onStderr)
+          child.stderr?.on('data', (chunk: Buffer | string) => onStderr(chunk.toString()))
         const pid = child.pid
         if (options.signal) {
           if (options.signal.aborted) {

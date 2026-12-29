@@ -346,6 +346,7 @@ import {
   type ExternalConnectEvent,
 } from './external-bots'
 import type { BotHandoffPayload } from './bot-handoff'
+import type { ProjectCloneParams, ProjectCloneProgress } from './project-clone'
 import type { ProjectGroup } from './project-groups'
 export {
   MAX_PROJECT_GROUP_ID,
@@ -2912,6 +2913,7 @@ export interface HostContract
   // an extra folder. When those all lost their own folder one of them opens instead, since not every
   // client can ask; `asNew` makes it a project of its own then too.
   'projects.add': { params: { path: string; asNew?: boolean }; result: Project }
+  'projects.clone': { params: ProjectCloneParams; result: Project }
   'projects.update': {
     params: {
       path: string
@@ -5462,6 +5464,7 @@ export const HOST_METHODS = [
   'projects.list',
   'projects.refreshMissing',
   'projects.add',
+  'projects.clone',
   'projects.update',
   'projects.rescan',
   'projects.detectIcons',
@@ -6107,6 +6110,7 @@ export type HostEvent =
       projectGroups?: ProjectGroup[]
     }
   | { type: 'projects.deepScanProgress'; progress: ProjectDeepScanProgress }
+  | { type: 'projects.cloneProgress'; progress: ProjectCloneProgress }
   | { type: 'projects.folderChangeChanged'; change: ProjectFolderChange }
   | { type: 'environment.changed'; info: EnvironmentInfo }
   | { type: 'proxy.healthChanged'; status: ProxyHealthStatus }

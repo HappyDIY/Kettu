@@ -251,6 +251,10 @@ export function lastingToast(title: string, action: { label: string; onClick: ()
 export function progressToast(title: string) {
   const id = track((options) => affectToast.loading(title, options), { duration: Infinity })
   return {
+    update: (next: string) => {
+      // Keep a dismissed spinner hidden until the final outcome.
+      if (open.has(id) && !closeTimers.has(id)) affectToast.loading(next, { id })
+    },
     // Undefined in place of the spinner's Infinity: the toaster's own time on screen.
     done: (next: string, action?: { label: string; onClick: () => void }) =>
       affectToast.success(next, {
