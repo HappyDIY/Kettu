@@ -3252,6 +3252,11 @@ function ComposerInner({
   const topTray = useMemo(
     () => (
       <>
+        <div className="kettu-composer-glass" aria-hidden="true">
+          <span className="kettu-composer-glass__horizontal" />
+          <span className="kettu-composer-glass__vertical" />
+          <span className="kettu-composer-glass__center" />
+        </div>
         {otherWorktreeRunningCount > 0 && !inSide && (
           <Notice
             kind="folder-in-use"

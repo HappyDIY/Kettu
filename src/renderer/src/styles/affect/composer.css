@@ -19,38 +19,122 @@
   max-width: none;
 }
 
+.kettu-composer-glass {
+  display: none;
+}
+
 @media (prefers-reduced-transparency: no-preference) {
   .ks-session-stage__main[data-floating-composer] > .ks-composer-gutter {
-    /* Stagger the blur across all four edges. Keep the masks and filters on
-       empty layers so they neither fade controls nor reposition fixed menus. */
-    .kettu-composer > .ui-ccc {
-      &::before,
-      > .ui-ccc__body::before,
-      > .ui-ccc__body::after {
+    .kettu-composer-glass {
+      /* Only the empty backdrop is size-contained. Its em is one fade width,
+         so the size query tracks the gradient without measuring the editor. */
+      display: block;
+      position: absolute;
+      inset: calc(-1 * var(--space-2));
+      z-index: -1;
+      pointer-events: none;
+      container: frost / size;
+      font-size: var(--scroll-fade-size);
+
+      /* Combine the two shallow Gaussians by adding their variances. The
+         stops approximate the original masks' coverage (a + b - a*b). */
+      --shallow: hypot(var(--blur-subtle), var(--blur-subtle) / 2);
+      --outer-stop: rgb(from var(--night) r g b / calc(1 / 3));
+      --inner-stop: rgb(from var(--night) r g b / 75%);
+      --edge-start: transparent, var(--outer-stop) var(--space-1), var(--inner-stop) var(--space-2),
+        var(--night) var(--space-3);
+      --edge-ramp: var(--edge-start), var(--night) calc(100% - var(--space-3)),
+        var(--inner-stop) calc(100% - var(--space-2)),
+        var(--outer-stop) calc(100% - var(--space-1)), transparent;
+
+      .kettu-composer-glass__horizontal,
+      .kettu-composer-glass__vertical {
+        --mask-x: to right, var(--edge-ramp);
+        --mask-y: var(--edge-ramp);
+
+        &::before,
+        &::after {
+          position: absolute;
+          inset: 0;
+          mask-image: linear-gradient(var(--mask-x)), linear-gradient(var(--mask-y));
+          mask-composite: intersect;
+          backdrop-filter: blur(var(--shallow));
+        }
+      }
+      .kettu-composer-glass__horizontal::before {
         content: '';
+      }
+      .kettu-composer-glass__center {
         position: absolute;
-        inset: calc(-1 * var(--space-2));
-        z-index: -1;
-        pointer-events: none;
-        --blur-ramp: transparent var(--blur-start), var(--night) var(--blur-end),
-          var(--night) calc(100% - var(--blur-end)), transparent calc(100% - var(--blur-start));
-        mask-image: linear-gradient(to right, var(--blur-ramp)), linear-gradient(var(--blur-ramp));
+        inset: 0;
+        --end: min(1em, 50%);
+        --ramp: transparent var(--space-2), var(--night) var(--end) calc(100% - var(--end)),
+          transparent calc(100% - var(--space-2));
+        mask-image: linear-gradient(to right, var(--ramp)), linear-gradient(var(--ramp));
         mask-composite: intersect;
-      }
-      &::before {
-        --blur-start: 0px;
-        --blur-end: var(--space-3);
-        backdrop-filter: blur(calc(var(--blur-subtle) / 2));
-      }
-      > .ui-ccc__body::before {
-        --blur-start: var(--space-1);
-        --blur-end: var(--space-5);
-        backdrop-filter: blur(var(--blur-subtle));
-      }
-      > .ui-ccc__body::after {
-        --blur-start: var(--space-2);
-        --blur-end: min(var(--scroll-fade-size), 50%);
         backdrop-filter: blur(var(--blur-strong));
+      }
+
+      /* Split only when the four strips together cover about half a layer
+         or less. A mask alone would still filter the entire rectangle. */
+      @container frost (width >= 20em) and (height >= 5em) and (not style(--blur-strong: 0px)) {
+        .kettu-composer-glass__horizontal,
+        .kettu-composer-glass__vertical {
+          /* Taper behind the opaque center. Overlap the corners so mirrored
+             samples at a strip boundary cannot leave a hard seam. */
+          --strip: calc(1em + var(--space-1) / 2);
+          --strip-ramp: var(--edge-start), var(--night) 1em, transparent;
+          &::before,
+          &::after {
+            content: '';
+          }
+        }
+        .kettu-composer-glass__horizontal {
+          &::before,
+          &::after {
+            height: var(--strip);
+          }
+          &::before {
+            --mask-y: var(--strip-ramp);
+            bottom: auto;
+          }
+          &::after {
+            --mask-y: to top, var(--strip-ramp);
+            top: auto;
+          }
+        }
+        .kettu-composer-glass__vertical {
+          --mask-y: transparent, var(--night) var(--space-1) calc(100% - var(--space-1)),
+            transparent;
+          &::before,
+          &::after {
+            inset-block: calc(1em - var(--space-1));
+            width: var(--strip);
+          }
+          &::before {
+            --mask-x: to right, var(--strip-ramp);
+            right: auto;
+          }
+          &::after {
+            --mask-x: to left, var(--strip-ramp);
+            left: auto;
+          }
+        }
+        .kettu-composer-glass__center {
+          /* The center now samples the thread directly. */
+          backdrop-filter: blur(hypot(var(--blur-strong), var(--shallow)));
+        }
+      }
+      @container frost style(--blur-subtle: 0px) {
+        .kettu-composer-glass__horizontal,
+        .kettu-composer-glass__vertical {
+          display: none;
+        }
+      }
+      @container frost style(--blur-strong: 0px) {
+        .kettu-composer-glass__center {
+          display: none;
+        }
       }
     }
 
