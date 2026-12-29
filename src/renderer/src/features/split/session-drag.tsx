@@ -71,7 +71,7 @@ export function SplitDragProvider({ children }: { children: React.ReactNode }) {
     const data = event.operation.source?.data as SessionDragData | undefined
     const sourceElement =
       event.operation.source?.element instanceof HTMLElement ? event.operation.source.element : null
-    if (data?.sessionId || data?.rowId) {
+    if (data?.sessionId || data?.rowId || data?.tabId) {
       dragStarted(data, pointerOf(event), initialPointerOf(event), sourceElement)
     }
   }
@@ -535,17 +535,20 @@ function SessionComposerDragOverlay() {
 }
 
 function SessionChip() {
+  const {t} = useTranslation('session')
+  const draft = useSessionDragStore(s=> !!s.dragging?.tabId && !s.dragging.sessionId)
   const sessionId = useSessionDragStore((s) => (s.overSidebar ? undefined : s.dragging?.sessionId))
   const overComposer = useSessionDragStore((s) => s.composerDrop !== null)
   const blocked = useSessionDragStore((s) => s.composerBlocked !== null)
   const count = useSessionDragStore((s) => s.dragSessionIds.length)
   const summary = useSessionsStore((s) => (sessionId ? s.byId[sessionId] : undefined))
-  const visible = Boolean(summary)
+  const visible = Boolean(summary) || draft
   useLayoutEffect(() => {
     if (!visible) return
     notifyOverlayGeometryChange()
     return () => notifyOverlayGeometryChange()
   }, [visible])
+  if(draft) return <div data-overlay-layer="" className="flex h-8 items-center rounded-lg bg-surface px-2 text-ui text-primary shadow-menu">{t('newSession.title')}</div>
   if (!summary || blocked) return null
   if (overComposer) {
     return (
@@ -576,6 +579,7 @@ export function DropHint() {
   const drop = useSessionDragStore((s) => s.drop)
   const ref = useRef<HTMLDivElement>(null)
   const box: Box | null = drop?.box ?? null
+  const inserting = drop && drop.place.paneId !== null && drop.place.tabIndex !== undefined
   const visible = box !== null
   useLayoutEffect(() => {
     if (!box) return
@@ -583,11 +587,11 @@ export function DropHint() {
     const parent = element?.offsetParent?.getBoundingClientRect()
     if (element && parent) {
       element.style.transform = `translate(${box.left - parent.left}px, ${box.top - parent.top}px)`
-      element.style.width = `${box.right - box.left}px`
+      element.style.width = inserting ? '' : `${box.right - box.left}px`
       element.style.height = `${box.bottom - box.top}px`
     }
     notifyOverlayGeometryChange()
-  }, [box])
+  }, [box,inserting])
   useLayoutEffect(() => {
     if (!visible) return
     return () => notifyOverlayGeometryChange()
@@ -598,7 +602,7 @@ export function DropHint() {
       ref={ref}
       aria-hidden
       data-overlay-layer=""
-      className="pointer-events-none absolute top-0 left-0 z-20 animate-in rounded-card bg-selection fade-in ring-1 ring-focus animation-duration-(--duration-fast)"
+      className={inserting ? "pointer-events-none absolute top-0 left-0 z-20 w-0.5 rounded-full bg-focus" : "pointer-events-none absolute top-0 left-0 z-20 animate-in rounded-card bg-selection fade-in ring-1 ring-focus animation-duration-(--duration-fast)"}
     />
   )
 }

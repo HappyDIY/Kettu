@@ -1,3 +1,4 @@
+import {hasTabs} from './pane-tabs'
 import { useId, useMemo } from 'react'
 import { useDraggable } from '@dnd-kit/react'
 import { create } from 'zustand'
@@ -22,7 +23,7 @@ import {
   dropPlace,
   edgeShare,
   findPane,
-  paneWithSession,
+  sessionTab, findTab,
   type Box,
   type Layout,
   type PaneView,
@@ -55,6 +56,7 @@ import {
 // reordering), switching seamlessly by pointer region.
 
 export interface SessionDragData {
+  tabId?: string
   /** Session ID when the dragged row represents a session that can open in a split pane. */
   sessionId?: string
   /** Row ID inside a sortable sidebar group (session ID or task ID). */
@@ -232,8 +234,8 @@ const rectOf = (element: Element): Box => {
 
 /** The pane the dragged session shows in: the pane whose title it is, or its row's session's. */
 function fromPane(layout: Layout, data: SessionDragData): string | null {
-  if (data.paneId) return findPane(layout, data.paneId) ? data.paneId : null
-  return data.sessionId ? (paneWithSession(layout, data.sessionId)?.id ?? null) : null
+  const pane = data.paneId ? findPane(layout,data.paneId) : data.sessionId ? sessionTab(layout, data.sessionId)?.pane : undefined
+  return pane && !hasTabs(pane) ? pane.id : null
 }
 
 /**
@@ -275,7 +277,7 @@ export function placeUnderPointer(
   data: SessionDragData,
   point: { x: number; y: number },
 ): { place: Place; box: Box } | null {
-  if (!data.sessionId) return null
+  if (!data.sessionId && !data.tabId) return null
   if (!splitElement) return null
   const area = rectOf(splitElement)
   if (
@@ -293,6 +295,20 @@ export function placeUnderPointer(
     const element = paneElements.get(paneId)
     return element && findPane(layout, paneId) ? [{ paneId, ...rectOf(element) }] : []
   })
+  for (const pane of measured) {
+    if (!pointInBox(point,pane)) continue
+    const header = Array.from(paneElements.get(pane.paneId)?.querySelectorAll<HTMLElement>('[data-kettu-region="topbar"]') ?? [])
+      .find(el => pointInBox(point, rectOf(el)) && el.offsetWidth > 0)
+    if (!header) continue
+    const strip = header.querySelector<HTMLElement>('[data-session-tabs]')
+    const bounds = rectOf(strip ?? header)
+    const tabs = Array.from(header.querySelectorAll<HTMLElement>('[data-session-tab]'), rectOf)
+    const at = tabs.findIndex(box => point.x < (box.left + box.right) / 2)
+    const tabIndex = tabs.length ? (at < 0 ? tabs.length : at) : Number(point.x >= (bounds.left+bounds.right)/2)
+    const x = tabs[tabIndex]?.left ?? tabs.at(-1)?.right ?? (tabIndex ? bounds.right : bounds.left)
+    const left = Math.max(bounds.left,Math.min(x,bounds.right))
+    return {place:{paneId:pane.paneId,side:'center',tabIndex}, box:{...bounds,left,right:left}}
+  }
   const place = dropPlace(point, measured, layout, from, area)
   if (!place) return null
   const box = hintBox(dropBase(layout, from), place, area, measured)
@@ -301,6 +317,7 @@ export function placeUnderPointer(
 
 /** The view a dragged session opens, for its drop. */
 export function viewOf(data: SessionDragData): PaneView | null {
+  if (data.tabId) return findTab(useViewStore.getState().layout,t => t.id === data.tabId)?.tab.view ?? null
   if (!data.sessionId) return null
   const summary = useSessionsStore.getState().byId[data.sessionId]
   return summary
@@ -354,6 +371,13 @@ export function usePaneDragSource(paneId: string, sessionId: string, disabled = 
   return useDraggable({ id: `pane:${paneId}`, data, disabled })
 }
 
+export function useTabDragSource(paneId:string,tabId:string,view:PaneView,disabled:boolean) {
+  const instance = useId()
+  const sessionId = view.kind === 'session' ? view.sessionId : undefined
+  const data = useMemo<SessionDragData>(()=>({paneId,tabId,sessionId}),[paneId,tabId,sessionId])
+  return useDraggable({id:'session-tab:'+instance,data,disabled})
+}
+
 function sameDrop(
   a: { place: Place; box: Box } | null,
   b: { place: Place; box: Box } | null,
@@ -363,6 +387,7 @@ function sameDrop(
   return (
     a.place.paneId === b.place.paneId &&
     a.place.side === b.place.side &&
+    (a.place.paneId === null || b.place.paneId === null || a.place.tabIndex === b.place.tabIndex) &&
     a.box.left === b.box.left &&
     a.box.top === b.box.top &&
     a.box.right === b.box.right &&

@@ -2,6 +2,10 @@
 // the other, down to the panes, each node holding a share of its split, and the pane in focus.
 // Every rule here is pure.
 
+import {
+  activeTabId, filterTabs, hasTabs, insertTab, matchesTab, paneTabs, selectTab, withTabs,
+  type TabStack, type SessionOpenMode, type SessionTab,
+} from './pane-tabs'
 import { isAgentId, type AgentId } from '@shared/thread'
 
 export type PaneView =
@@ -29,6 +33,7 @@ export interface Pane {
   kind: 'pane'
   id: string
   view: PaneView
+  tabs?: TabStack
   /** Of its split's length along the split's direction. */
   share: number
 }
@@ -65,7 +70,7 @@ export type DropSide = 'left' | 'right' | 'top' | 'bottom' | 'center'
 export type EdgeSide = Exclude<DropSide, 'center'>
 
 /** Where a drop goes: a side of a pane, or with no pane a whole side of the split. */
-export type Place = { paneId: string; side: DropSide } | { paneId: null; side: EdgeSide }
+export type Place = { paneId: string; side: DropSide; tabIndex?: number } | { paneId: null; side: EdgeSide }
 
 export type Box = { left: number; top: number; right: number; bottom: number }
 export type Size = { width: number; height: number }
@@ -88,7 +93,7 @@ export const newSessionView = (): PaneView => ({
 
 let sequence = 0
 
-function newId(kind: 'pane' | 'split'): string {
+function newId(kind: 'pane' | 'split' | 'tab'): string {
   sequence += 1
   return `${kind}-${Date.now().toString(36)}-${sequence.toString(36)}`
 }
@@ -157,18 +162,51 @@ export function focusPane(layout: Layout, paneId: string): Layout {
   return findPane(layout, paneId) ? { ...layout, focus: paneId } : layout
 }
 
-/**
- * Where a pane shows a view: a session already in a pane puts that pane in focus, as New session
- * does the pane that shows it; anything else goes to the pane in focus.
- */
-export function showView(layout: Layout, view: PaneView): Layout {
-  const existing =
-    view.kind === 'session' ? paneWithSession(layout, view.sessionId) : newSessionPane(layout)
-  if (existing) {
-    const next = view.kind === 'new' ? setPaneView(layout, existing.id, view) : layout
-    return focusPane(next, existing.id)
+export function findTab(layout: Layout, match: (tab: SessionTab) => boolean) {
+  for (const pane of allPanes(layout)) {
+    const tab = paneTabs(pane).find(match)
+    if (tab) return { pane, tab }
   }
-  return setPaneView(layout, focusedPane(layout).id, view)
+  return undefined
+}
+
+export function sessionTab(layout: Layout, id: string) {
+  return findTab(layout, ({view}) => view.kind === 'session' && view.sessionId === id)
+}
+
+export function draftTab(layout: Layout) {
+  return findTab(layout, ({view}) => view.kind === 'new')
+}
+
+export function allTabs(layout: Layout): SessionTab[] {
+  return allPanes(layout).flatMap(paneTabs)
+}
+
+export function activateTab(layout: Layout, paneId: string, tabId: string): Layout {
+  const pane = findPane(layout, paneId)
+  if (!pane || !paneTabs(pane).some(tab => tab.id === tabId)) return layout
+  const next = selectTab(pane, tabId)
+  if (next === pane) return focusPane(layout, paneId)
+  return {...mapPanes(layout, p => p === pane ? next : p), focus: paneId}
+}
+
+/** One tab per session in the window, even when the owner is folded or showing another tab. */
+export function showView(layout: Layout, view: PaneView, mode: SessionOpenMode = 'replace'): Layout {
+  const existing = findTab(layout, tab => matchesTab(tab.view, view))
+  if (existing) {
+    const next = activateTab(layout, existing.pane.id, existing.tab.id)
+    return view.kind === 'new' ? setPaneView(next, existing.pane.id, view) : next
+  }
+  const pane = focusedPane(layout)
+  if (mode === 'replace') return setPaneView(layout, pane.id, view)
+  return mapPanes(layout, p => p === pane ? insertTab(p, {id:newId('tab'), view}) : p)
+}
+
+export function removeTabs(layout: Layout, pane: Pane, remove: (tab: SessionTab) => boolean): Layout {
+  const remaining = filterTabs(pane, tab => !remove(tab))
+  if (remaining === pane) return layout
+  if (!remaining) return isSplit(layout) ? closePane(layout, pane.id) : setPaneView(layout, pane.id, newSessionView())
+  return mapPanes(layout, p => p === pane ? remaining : p)
 }
 
 /**
@@ -176,10 +214,10 @@ export function showView(layout: Layout, view: PaneView): Layout {
  * which New session and a page keep.
  */
 export function closeSessionPane(layout: Layout, sessionId: string, fallback: PaneView): Layout {
-  const pane = paneWithSession(layout, sessionId)
-  if (!pane) return layout
-  if (!isSplit(layout)) return setPaneView(layout, pane.id, fallback)
-  return closePane(layout, pane.id)
+  const found = sessionTab(layout, sessionId)
+  if (!found) return layout
+  if (!isSplit(layout) && !hasTabs(found.pane)) return setPaneView(layout, found.pane.id, fallback)
+  return removeTabs(layout, found.pane, t => t.id === found.tab.id)
 }
 
 /** Shares of one split that no longer add up to one are stretched in proportion. */
@@ -410,28 +448,34 @@ export function dropPlace(
 }
 
 /**
- * A view dropped at a place: beside or above the pane, or across a side of the split, as a split,
- * else in the pane's place, where a view the pane showed leaves the split. A pane dropped over
- * itself changes nothing.
+ * Only the dragged tab leaves its group. Work on a prospective layout until the new split fits,
+ * so a rejected drop cannot remove anything from the source.
  */
 export function dropView(layout: Layout, view: PaneView, place: Place, size: Size): Layout | null {
-  const from = view.kind === 'session' ? paneWithSession(layout, view.sessionId) : undefined
-  if (place.paneId === null) {
-    if (from && !isSplit(layout)) return null
-    const base = dropBase(layout, from?.id ?? null)
-    return canPlace(base, place, size).ok ? placed(base, place, view) : null
+  const source = findTab(layout, tab => matchesTab(tab.view, view))
+  const tab = source?.tab ?? {id:newId('tab'), view}
+  const from = source?.pane
+  if (place.paneId !== null && !findPane(layout, place.paneId)) return null
+  if (place.side === 'center' && from?.id === place.paneId) {
+    if (place.tabIndex === undefined) return null
+    const tabs = paneTabs(from)
+    const index = tabs.findIndex(t => t.id === tab.id)
+    tabs.splice(index, 1)
+    const to = place.tabIndex - (index < place.tabIndex ? 1 : 0)
+    if (to === index) return null
+    tabs.splice(to, 0, tab)
+    return mapPanes(layout, p => p === from ? withTabs(p, tabs, activeTabId(p)) : p)
   }
-  const target = findPane(layout, place.paneId)
-  if (!target) return null
-  if (from?.id === target.id) return null
+  if (from && !hasTabs(from) && (!isSplit(layout) || from.id === place.paneId)) return null
+  const base = from ? removeTabs(layout, from, t => t.id === tab.id) : layout
   if (place.side === 'center') {
-    // Two panes trade places; a view from outside the split takes this pane's place.
-    const swapped = from ? setPaneView(layout, from.id, target.view) : layout
-    return { ...setPaneView(swapped, target.id, view), focus: target.id }
+    const target = findPane(base, place.paneId)
+    if (!target) return null
+    return {...mapPanes(base, p => p === target ? insertTab(p, tab, place.tabIndex) : p), focus:target.id}
   }
-  // A view the split holds leaves its pane first, so the room and the limit count without it.
-  const base = dropBase(layout, from?.id ?? null)
-  return splitAt(base, target.id, place.side, view, size)
+  if (!canPlace(base, place, size).ok) return null
+  const next = placed(base, place, tab.view)
+  return next ? mapPanes(next, p => p.id === next.focus ? withTabs(p, [tab], tab.id) : p) : null
 }
 
 /**
@@ -456,7 +500,7 @@ export function openBeside(
   side: 'right' | 'bottom',
   size: Size,
 ): Layout | null {
-  return splitAt(layout, focusedPane(layout).id, side, view, size)
+  return dropView(layout, view, {paneId:focusedPane(layout).id,side}, size)
 }
 
 /**
@@ -678,7 +722,7 @@ export function pruneLayout(layout: Layout, keep: (pane: Pane) => boolean): Layo
 }
 
 export type SavedNode =
-  | { kind: 'pane'; id: string; share: number; view: PaneView }
+  | { kind: 'pane'; id: string; share: number; view: PaneView; tabs?: TabStack }
   | { kind: 'split'; id: string; share: number; direction: Direction; children: SavedNode[] }
 
 export interface SavedLayout {
@@ -688,12 +732,14 @@ export interface SavedLayout {
 
 /** The layout for storage: a New session pane is kept as New session with its defaults. */
 export function saveLayout(layout: Layout): SavedLayout {
+  const saveTab = (tab: SessionTab) => tab.view.kind === 'new' ? {...tab, view: newSessionView()} : tab
   const save = (node: Node): SavedNode =>
     node.kind === 'pane'
       ? {
           kind: 'pane',
           id: node.id,
           share: node.share,
+          ...(node.tabs && { tabs: {activeId:node.tabs.activeId,before:node.tabs.before.map(saveTab),after:node.tabs.after.map(saveTab)} }),
           view: node.view.kind === 'new' ? newSessionView() : node.view,
         }
       : {
@@ -723,11 +769,38 @@ export function readLayout(saved: unknown): Layout | null {
     root,
     focus: typeof value.focus === 'string' ? value.focus : panes[0]!.id,
   })
-  return findPane(layout, layout.focus) ? layout : focusPane(layout, allPanes(layout)[0]!.id)
+  const seen = new Set<string>()
+  const tabIds = new Set<string>()
+  const empty = new Set<string>()
+  const cleaned = mapPanes(layout, pane => {
+    const filtered = filterTabs(pane, tab => {
+      const key = tab.view.kind === 'new' ? 'new' : 'session:' + tab.view.sessionId
+      if (seen.has(key) || tabIds.has(tab.id)) return false
+      seen.add(key)
+      tabIds.add(tab.id)
+      return true
+    })
+    if (!filtered) empty.add(pane.id)
+    return filtered ?? pane
+  })
+  return pruneLayout(cleaned, pane => !empty.has(pane.id))
 }
 
 function idsOf(node: Node): string[] {
   return node.kind === 'pane' ? [node.id] : [node.id, ...node.children.flatMap(idsOf)]
+}
+
+function readTabStack(value: unknown): TabStack | undefined {
+  if (!value || typeof value !== 'object') return
+  const {activeId,before,after} = value as Record<string,unknown>
+  if (typeof activeId !== 'string' || !activeId || !Array.isArray(before) || !Array.isArray(after)) return
+  const read = (raw:unknown): SessionTab[] => {
+    if (!raw || typeof raw !== 'object') return []
+    const entry = raw as Record<string,unknown>
+    const view = readView(entry.view)
+    return typeof entry.id === 'string' && entry.id && view ? [{id:entry.id,view}] : []
+  }
+  return {activeId,before:before.flatMap(read),after:after.flatMap(read)}
 }
 
 function readNode(saved: unknown, depth: number): Node | null {
@@ -737,7 +810,8 @@ function readNode(saved: unknown, depth: number): Node | null {
   if (typeof id !== 'string' || typeof share !== 'number' || !(share > 0)) return null
   if (value.kind === 'pane') {
     const view = readView(value.view)
-    return view ? { kind: 'pane', id, share, view } : null
+    const tabs = readTabStack(value.tabs)
+    return view ? { kind: 'pane', id, share, view, ...(tabs && {tabs}) } : null
   }
   if (value.kind !== 'split') return null
   if (value.direction !== 'row' && value.direction !== 'column') return null

@@ -1,6 +1,6 @@
+import {activeTabId,filterTabs,paneTabs,withTabs} from '@renderer/features/split/pane-tabs'
 import type { SessionSummary } from '@shared/agent-host'
 import {
-  allPanes,
   mapPanes,
   pruneLayout,
   readLayout,
@@ -60,19 +60,21 @@ export function savedLayout(
 ): Layout | null {
   const layout = readLayout(saved)
   if (!layout) return null
-  const pruned = pruneLayout(
-    layout,
-    (pane) => pane.view.kind === 'new' || !!byId[pane.view.sessionId] || waiting(pane.view),
-  )
-  if (!pruned) return null
-  const withPaths = mapPanes(pruned, (pane) => {
-    const summary = pane.view.kind === 'session' ? byId[pane.view.sessionId] : undefined
-    return summary && pane.view.kind === 'session'
-      ? { ...pane, view: { ...pane.view, projectPath: summary.projectPath } }
-      : pane
+  const empty = new Set<string>()
+  const updated = mapPanes(layout,pane => {
+    const kept = filterTabs(pane, ({view}) => view.kind === 'new' || !!byId[view.sessionId] || waiting(view))
+    if (!kept) {
+      empty.add(pane.id)
+      return pane
+    }
+    const tabs = paneTabs(kept).map(tab => {
+      const {view} = tab
+      if (view.kind !== 'session') return tab
+      const summary = byId[view.sessionId]
+      return summary ? {...tab,view:{...view,projectPath:summary.projectPath}} : tab
+    })
+    return kept.tabs ? withTabs(kept,tabs,activeTabId(kept)) : {...kept,view:tabs[0]!.view}
   })
-  // A save of New session alone comes back as New session alone.
-  if (allPanes(withPaths).some((pane) => pane.view.kind === 'session')) return withPaths
-  const first = allPanes(withPaths)[0]!
-  return { root: { ...first, share: 1 }, focus: first.id }
+  const pruned = pruneLayout(updated, pane => !empty.has(pane.id))
+  return pruned
 }

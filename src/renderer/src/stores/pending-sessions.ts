@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type { HostParams } from '@shared/agent-host'
 import type { AgentId, SessionProviderView, UserContent } from '@shared/thread'
 import type { OptionValues } from '@renderer/stores/agent-options'
-import { findPane, type Layout } from '@renderer/features/split/layout'
+import { draftTab, type Layout } from '@renderer/features/split/layout'
 
 export type PendingSessionWorktree = NonNullable<HostParams<'sessions.create'>['worktree']>
 
@@ -40,6 +40,7 @@ export interface PendingSession {
   messageId: string
   /** 当前展示该启动态的 pane ID；用户切去其他会话或重新打开新建会话后为 null，改为后台静默创建。 */
   paneId: string | null
+  tabId?: string
   agentId: AgentId
   /** 目标主机 ID（null 表示本机）。 */
   hostId?: string | null
@@ -193,31 +194,22 @@ export function detachPendingPane(paneId: string | null | undefined): void {
   })
 }
 
-/**
- * 与最新分屏布局对齐：当某 pane 被关闭或视图已从 `new` 切换到具体会话时，自动解绑该 pane 的待创建会话。
- */
+/** Moving or hiding the draft keeps the request attached. Only removing its tab detaches it. */
 export function reconcilePendingPanes(layout: Layout): void {
   const current = usePendingSession.getState()
-  const entries = Object.entries(current.byPane)
-  if (entries.length === 0) return
-  const stalePanes = entries.filter(([paneId]) => findPane(layout, paneId)?.view.kind !== 'new')
-  if (stalePanes.length === 0) return
-  usePendingSession.setState((state) => {
-    let changed = false
-    const byId = { ...state.byId }
-    const byPane = { ...state.byPane }
-    for (const [paneId] of stalePanes) {
-      const id = byPane[paneId]
-      if (!id) continue
-      delete byPane[paneId]
-      changed = true
-      const entry = byId[id]
-      if (!entry) continue
-      if (entry.error !== null) delete byId[id]
-      else byId[id] = { ...entry, paneId: null }
+  if (!Object.keys(current.byPane).length) return
+  const draft = draftTab(layout)
+  for (const [paneId,id] of Object.entries(current.byPane)) {
+    const entry = current.byId[id]
+    if (!draft || !entry || (entry.tabId ? entry.tabId !== draft.tab.id : paneId !== draft.pane.id)) {
+      detachPendingPane(paneId)
+    } else if (paneId !== draft.pane.id) {
+      usePendingSession.setState(state => ({
+        byId: {...state.byId,[id]:{...entry,paneId:draft.pane.id}},
+        byPane:{...withoutPane(state.byPane,paneId),[draft.pane.id]:id},
+      }))
     }
-    return changed ? { byId, byPane } : state
-  })
+  }
 }
 
 /** 清空全部待创建会话状态（用于测试重置或兜底清理）。 */

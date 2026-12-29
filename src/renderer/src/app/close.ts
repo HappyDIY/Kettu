@@ -1,8 +1,9 @@
-import { isSplit } from '@renderer/features/split/layout'
+import {activeTabId,hasTabs} from '@renderer/features/split/pane-tabs'
+import { focusedPane,isSplit } from '@renderer/features/split/layout'
 import { hasVisibleOverlay } from '@renderer/lib/overlay-layers'
 import { closeBotMemoryDoc, useBotPanelStore } from '@renderer/stores/bot-panel'
 import { useSessionsStore } from '@renderer/stores/sessions'
-import { closeSettings, closeSplitPane, goBack, useViewStore } from '@renderer/stores/view'
+import { closePaneTabs,closeSettings, closeSplitPane, goBack, useViewStore } from '@renderer/stores/view'
 import { leaveSession } from './actions'
 import { emitAppEvent } from './events'
 import { canShow, historyPlaces } from './history'
@@ -45,6 +46,11 @@ export function closeCurrent(browserFocused = false): boolean {
   }
   if (popupOpen()) return false
   if (main.kind !== 'session' && main.kind !== 'new') return false
+  const pane = focusedPane(layout)
+  if (hasTabs(pane)) {
+    closePaneTabs(pane.id,new Set([activeTabId(pane)]))
+    return true
+  }
   if (isSplit(layout)) {
     closeSplitPane(layout.focus, true)
     return true

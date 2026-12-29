@@ -45,7 +45,7 @@ import { resolveSwarmCoordinatorSessionId } from '@renderer/features/swarm/swarm
 import { markSwarmAutoOpenDismissed } from '@renderer/features/swarm/swarm-store'
 import { toggleActiveSidePanel } from '@renderer/features/shell/open-surfaces'
 import {
-  focusPaneAt,
+  selectPaneTab,focusPaneAt,
   openSession,
   openSettings,
   openTask,
@@ -63,6 +63,7 @@ import {
   useViewStore,
 } from '@renderer/stores/view'
 import { showZoomHint } from '@renderer/stores/zoom-hint'
+import {paneTabs} from '@renderer/features/split/pane-tabs'
 import { focusedPane, paneOrder } from '@renderer/features/split/layout'
 import { newSession, newSessionNoProject, openProjectDialog } from './actions'
 import { toggleAlwaysOnTop } from './always-on-top'
@@ -321,6 +322,15 @@ export function useKeyboardShortcuts(): void {
         }
         if (!matchesShortcutEvent(event, entry.binding, platform)) return false
         return shouldAllowShortcutInFocus(id, entry.binding, focus, platform, entry.customized)
+      }
+
+      if (event.key === 'Tab' && event.ctrlKey && !event.metaKey && !event.altKey &&
+          sessionsShown(view.main) && !view.settings.open && !inTerminal && !focus.inCodeEditor &&
+          !dialogOpen() && !popupOpen() && !closestMatch(event.target,'[data-side-panel]')) {
+        const pane = focusedPane(view.layout)
+        const tabs = paneTabs(pane)
+        const next = (pane.tabs?.before.length ?? 0) + (event.shiftKey ? -1 : 1)
+        if (tabs.length > 1) return run(event, () => selectPaneTab(pane.id,tabs[(next+tabs.length)%tabs.length]!))
       }
 
       const resolveTerminalPanel = (): string | null => {

@@ -1,3 +1,4 @@
+import {hasTabs,type SessionOpenMode} from '@renderer/features/split/pane-tabs'
 import {
   REMOVED_WHILE_STARTING,
   type RetrySwitchAgentParams,
@@ -185,7 +186,7 @@ import {
 import { openProjectFolder } from '@renderer/stores/project-open'
 import { useThreadsStore } from '@renderer/stores/threads'
 import {
-  allPanes,
+  allTabs, draftTab, sessionTab,
   findPane,
   focusedPane,
   isSplit,
@@ -214,7 +215,7 @@ import {
   clearFloatingBoardAutoHidden,
   clearSubmittedNewSessionDraft,
   closeLayoutSession,
-  closeSplitPane,
+  selectPaneTab,
   expandPinnedGroup,
   handDraftBoardPanel,
   handDraftBrowserPanel,
@@ -293,7 +294,13 @@ export function newSession(
   projectPath: string | null = null,
   noProject = false,
   hostId?: string | null,
+  mode:SessionOpenMode = 'replace',
 ): void {
+  const draft = draftTab(useViewStore.getState().layout)
+  if (draft && (mode === 'new-tab' || (projectPath === null && !noProject && hostId === undefined))) {
+    selectPaneTab(draft.pane.id,draft.tab)
+    return
+  }
   const start = newSessionStart(projectPath, noProject, hostId)
   if (!start[2]) {
     const targetProject =
@@ -302,7 +309,7 @@ export function newSession(
       useViewStore.getState().projectPath
     if (targetProject !== null) clearExistingWorktree(targetProject)
   }
-  openNewSession(...start)
+  openNewSession(...start,{mode})
 }
 
 /**
@@ -546,6 +553,7 @@ export async function createSession(
   const pendingId = addPendingSession({
     messageId,
     paneId: paneId || null,
+    tabId: draftTab(useViewStore.getState().layout)?.tab.id,
     agentId,
     hostId,
     projectPath,
@@ -669,7 +677,8 @@ export async function createSession(
         heldBrowserAnnotations: held?.browserAnnotations ?? [],
       })
     }
-    if (paneOfPending(pendingId) !== null) {
+    const pendingPane = paneOfPending(pendingId)
+    if (pendingPane && paneViewOf(pendingPane)?.kind === 'new') {
       // 用户仍停留在当前启动视图，先预加载线程与 Markdown 渲染器以实现无闪烁过渡。
       await Promise.all([focusSession(summary.id), loadMarkdown().catch(() => {})])
     }
@@ -1757,7 +1766,8 @@ export function removeGone(sessionId: string, hostId?: string | null): void {
  */
 function closeSessionInSplit(sessionId: string): void {
   const { layout } = useViewStore.getState()
-  if (isSplit(layout) && paneWithSession(layout, sessionId)) closeLayoutSession(sessionId)
+  const found = sessionTab(layout,sessionId)
+  if (found && (isSplit(layout) || hasTabs(found.pane))) closeLayoutSession(sessionId)
 }
 
 /**
@@ -1766,40 +1776,27 @@ function closeSessionInSplit(sessionId: string): void {
  */
 export function closeUnlistedPanes(waiting: Set<string>): void {
   const hosts = useHostsStore.getState().status?.hosts ?? null
-  for (const pane of allPanes(useViewStore.getState().layout)) {
-    const view = pane.view
+  for (const {view} of allTabs(useViewStore.getState().layout)) {
     if (view.kind !== 'session' || !waiting.has(view.sessionId)) continue
+    const {sessionId} = view
     const hostId = hostOfPath(view.projectPath)
-    if (hostId === null || useSessionsStore.getState().byId[view.sessionId]) {
-      waiting.delete(view.sessionId)
+    if (hostId === null || useSessionsStore.getState().byId[sessionId]) {
+      waiting.delete(sessionId)
       continue
     }
     const gone = goneHosts([hostId], hosts).length > 0
     if (!hostListed(hostId) && !gone) continue
-    waiting.delete(view.sessionId)
-    if (!gone && hostSupportsArchivedLazy(hostId)) {
-      const paneId = pane.id
-      const targetSessionId = view.sessionId
-      void hydrateSessionSummary(targetSessionId, hostId, { includeFamily: true }).then((found) => {
-        if (found || useSessionsStore.getState().byId[targetSessionId]) return
-        forgetSessionHost(targetSessionId)
-        withAutomaticNavigation(() => {
-          const { layout, main } = useViewStore.getState()
-          if (isSplit(layout)) {
-            if (allPanes(layout).some((p) => p.id === paneId)) closeSplitPane(paneId)
-          } else if (main.kind === 'session' && main.sessionId === targetSessionId) {
-            newSessionInPlace()
-          }
-        })
-      })
-      continue
+    waiting.delete(sessionId)
+    const dismiss = () => {
+      if (useSessionsStore.getState().byId[sessionId]) return
+      forgetSessionHost(sessionId)
+      withAutomaticNavigation(() => closeLayoutSession(sessionId))
     }
-    forgetSessionHost(view.sessionId)
-    withAutomaticNavigation(() => {
-      const { layout, main } = useViewStore.getState()
-      if (isSplit(layout)) closeSplitPane(pane.id)
-      else if (main.kind === 'session' && main.sessionId === view.sessionId) newSessionInPlace()
-    })
+    if (!gone && hostSupportsArchivedLazy(hostId)) {
+      void hydrateSessionSummary(sessionId, hostId, {includeFamily:true}).then(found => {
+        if (!found) dismiss()
+      })
+    } else dismiss()
   }
 }
 
@@ -1818,6 +1815,11 @@ export async function removeEmptySessions(): Promise<void> {
 
 /** After the shown session goes: New session where it ran, with No project for a scratch one. */
 export function leaveSession(summary: SessionSummary | undefined): void {
+  const {layout,main} = useViewStore.getState()
+  if (main.kind === 'session' && hasTabs(focusedPane(layout))) {
+    closeLayoutSession(main.sessionId)
+    return
+  }
   if (summary?.scratch) newSessionInPlace(null, true, hostOfSession(summary))
   else newSessionInPlace(summary?.projectPath ?? null)
 }
@@ -1842,7 +1844,7 @@ export function leaveSessionOffHost(
   const sessionHost = hostOfSession(summary)
   const inScope = Array.isArray(allowed) ? allowed.includes(sessionHost) : sessionHost === allowed
   if (inScope) return
-  if (isSplit(layout) && paneWithSession(layout, main.sessionId)) {
+  if ((isSplit(layout) || hasTabs(focusedPane(layout))) && paneWithSession(layout, main.sessionId)) {
     closeLayoutSession(main.sessionId)
     return
   }
@@ -1864,14 +1866,14 @@ export function followShownSession(): () => void {
   return useSessionsStore.subscribe((state, previous) => {
     const { layout } = useViewStore.getState()
     // A split pane that is not the main view still closes, as when the menu archives it.
-    if (isSplit(layout)) {
-      const ids = allPanes(layout).flatMap((pane) =>
-        pane.view.kind === 'session' ? [pane.view.sessionId] : [],
+    if (isSplit(layout) || hasTabs(focusedPane(layout))) {
+      const ids = allTabs(layout).flatMap(({view}) =>
+        view.kind === 'session' ? [view.sessionId] : [],
       )
       for (const id of ids) {
         if (!leftTheList(state.byId, id)) continue
         if (!previous.byId[id] || sessionArchived(previous.byId, id)) continue
-        closeLayoutSession(id)
+        closeSessionInSplit(id)
       }
     }
     const { main, layout: now } = useViewStore.getState()

@@ -21,7 +21,7 @@ import { hasPendingSessions } from '@renderer/stores/pending-sessions'
 import { emitAppEvent, onAppEvent } from '@renderer/app/events'
 import { launchTarget } from '@renderer/app/restore'
 import { restoreDraftAttachments } from '@renderer/features/session/composer/attachments'
-import { allPanes, focusedPane, MAX_PANES, readLayout } from '@renderer/features/split/layout'
+import { allTabs, focusedPane, MAX_PANES, readLayout } from '@renderer/features/split/layout'
 import { pluginForgotMemory } from '@renderer/features/marketplace/plugin-forgot-memory'
 import { pluginInstallHostClosed } from '@renderer/features/marketplace/plugin-hooks'
 import { openCatalogRow } from '@renderer/features/marketplace/plugin-landing'
@@ -816,7 +816,7 @@ async function hydrateSavedLaunchSessions(): Promise<void> {
   const missing = new Set<string>()
   const parsed = readLayout(savedLayout)
   if (parsed) {
-    for (const pane of allPanes(parsed)) {
+    for (const pane of allTabs(parsed)) {
       if (
         pane.view.kind === 'session' &&
         hostOfPath(pane.view.projectPath) === null &&
@@ -867,7 +867,7 @@ function finishLaunch(): void {
   })
   withAutomaticNavigation(() => {
     if (target?.kind === 'layout') {
-      for (const pane of allPanes(target.layout)) {
+      for (const pane of allTabs(target.layout)) {
         const view = pane.view
         const hostId = view.kind === 'session' ? hostOfPath(view.projectPath) : null
         if (view.kind === 'session' && hostId !== null && !byId[view.sessionId]) {

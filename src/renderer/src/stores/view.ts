@@ -76,7 +76,7 @@ import {
   newSessionPane,
   openBeside as openBesideInLayout,
   paneOrder,
-  paneWithSession,
+  sessionTab, draftTab, activateTab, removeTabs,
   readLayout,
   resizeSplit,
   saveLayout,
@@ -87,6 +87,8 @@ import {
   type PaneView,
   type Place,
 } from '@renderer/features/split/layout'
+import {restoreHistoryLayout} from '@renderer/features/split/tab-history'
+import { updateTab, type SessionOpenMode, type SessionTab } from '@renderer/features/split/pane-tabs'
 import {
   keptProjectOwner,
   newSessionFolder,
@@ -1529,7 +1531,7 @@ function mirror(s: ViewStore, layout: Layout): Pick<ViewStore, 'main' | 'project
 function withLayout(s: ViewStore, layout: Layout, show = false): Partial<ViewStore> {
   const mirroring = show || sessionsShown(s.main)
   const changes: Partial<ViewStore> = { layout }
-  const draft = newSessionPane(layout)?.view
+  const draft = draftTab(layout)?.tab.view
   if (draft?.kind === 'new' && !draft.parentId) changes.newSessionDraft = draft
   if (mirroring) Object.assign(changes, mirror(s, layout))
   const nextProjectPath = changes.projectPath !== undefined ? changes.projectPath : s.projectPath
@@ -2038,7 +2040,7 @@ export function guardViewChange(
 export function openSession(
   rawId: string,
   projectPath: string,
-  options?: { created?: boolean },
+  options?: { created?: boolean; mode?: SessionOpenMode },
 ): void {
   const sessionId = normalizeOpenSessionId(rawId, projectPath)
   const before = useViewStore.getState()
@@ -2058,7 +2060,7 @@ export function openSession(
       useViewStore.setState((s) => {
         const layoutChanges = withLayout(
           s,
-          showViewInLayout(s.layout, { kind: 'session', sessionId, projectPath }),
+          showViewInLayout(s.layout, { kind: 'session', sessionId, projectPath }, options?.mode),
           true,
         )
         const nextLayout = layoutChanges.layout ?? s.layout
@@ -2150,16 +2152,10 @@ export function dropViewAt(
   place: Place,
   size: { width: number; height: number },
 ): void {
-  let dropped = false
-  useViewStore.setState((s) => {
+  guardViewChange(() => inPlace(() => useViewStore.setState(s => {
     const layout = dropViewInLayout(s.layout, view, place, size)
-    if (!layout) return s
-    dropped = true
-    return withLayout(s, layout, true)
-  })
-  if (dropped && view.kind === 'new' && place.side === 'center') {
-    detachPendingPane(place.paneId)
-  }
+    return layout ? withLayout(s, layout, true) : s
+  })))
 }
 
 /** Puts a session no pane shows to the right of, or below, the pane in focus. */
@@ -2179,17 +2175,30 @@ export function setPaneView(paneId: string, view: PaneView): void {
   useViewStore.setState((s) => withLayout(s, setPaneViewInLayout(s.layout, paneId, view)))
 }
 
-/**
- * Closes the pane of a session that left the list, while the split holds others; in the only pane
- * the main view leaves for New session as it did before a split. Another page in the main area, such
- * as the workflow editor, stays there.
- */
 export function closeLayoutSession(sessionId: string): void {
-  useViewStore.setState((s) => {
-    if (!isSplit(s.layout)) return s
-    const pane = paneWithSession(s.layout, sessionId)
-    return pane ? withLayout(s, closePaneInLayout(s.layout, pane.id)) : s
+  useViewStore.setState(s => {
+    const found = sessionTab(s.layout, sessionId)
+    if (!found) return s
+    return withLayout(s, removeTabs(s.layout,found.pane,t => t.id === found.tab.id))
   })
+}
+
+export function closePaneTabs(paneId: string, ids: ReadonlySet<string>): void {
+  guardViewChange(() => inPlace(() => useViewStore.setState(s => {
+    const pane = findPane(s.layout, paneId)
+    return pane ? withLayout(s,removeTabs(s.layout,pane,t => ids.has(t.id))) : s
+  })))
+}
+
+export function selectPaneTab(paneId:string, tab:SessionTab):void {
+  if (tab.view.kind === 'session') {
+    openSession(tab.view.sessionId, tab.view.projectPath)
+    return
+  }
+  guardViewChange(() => useViewStore.setState(s => ({
+    ...withLayout(s, activateTab(s.layout, paneId, tab.id), true),
+    settings:{...s.settings,open:false},
+  })))
 }
 
 /** The pane's view now, for its own controls. */
@@ -2289,7 +2298,7 @@ export function clearSubmittedNewSessionDraft(submitted: {
 }): void {
   const projects = useProjectsStore.getState().projects
   useViewStore.setState((s) => {
-    if (!s.newSessionDraft || newSessionPane(s.layout)) return s
+    if (!s.newSessionDraft || draftTab(s.layout)) return s
     const draftHost = newSessionViewHost(s.newSessionDraft, s.projectPath, projects)
     if (!matchesSubmittedNewSessionDraft(s.newSessionDraft, draftHost, submitted)) return s
     return { newSessionDraft: null }
@@ -2313,9 +2322,9 @@ export function showCreatedSession(
   fromPanel?: string | null,
 ): boolean {
   const { layout } = useViewStore.getState()
-  const pane = findPane(layout, paneId)
-  if (!pane || pane.view.kind !== 'new') return false
-  const createdView = pane.view
+  const draft = draftTab(layout)
+  if (!draft || draft.pane.id !== paneId || draft.tab.view.kind !== 'new') return false
+  const createdView = draft.tab.view
   const from =
     fromPanel ??
     (createdView.noProject
@@ -2325,7 +2334,7 @@ export function showCreatedSession(
     useViewStore.setState((s) => {
       const layoutChanges = withLayout(
         s,
-        setPaneViewInLayout(s.layout, paneId, { kind: 'session', sessionId, projectPath }),
+        mapPanes(s.layout,p => p.id === paneId ? updateTab(p,draft.tab.id,{kind:'session',sessionId,projectPath}) : p),
         false,
       )
       const nextLayout = layoutChanges.layout ?? s.layout
@@ -2491,7 +2500,7 @@ export function handDraftBoardPanel(from: string, to: string): void {
   if (!isNewSessionPanel(from)) return
   const projects = useProjectsStore.getState().projects
   useViewStore.setState((s) => {
-    const activeDraft = newSessionPane(s.layout)
+    const activeDraft = draftTab(s.layout)?.tab
     if (activeDraft && panelOf(activeDraft.view, s.projectPath, projects) === from) {
       return s
     }
@@ -3686,6 +3695,7 @@ export function openNewSession(
       const nextLayout = showViewInLayout(
         s.layout,
         newSessionView(s, projectPath, agentId, noProject, hostId, target),
+        target.mode,
       )
       targetPaneId = focusedPane(nextLayout).id
       return {
@@ -3745,6 +3755,7 @@ export function placeNewSession(
 }
 
 interface NewSessionTarget {
+  mode?: SessionOpenMode
   botId?: string
   scratchFolder?: string
 }
@@ -5774,71 +5785,8 @@ useViewStore.subscribe((state) => {
   }
 })
 
-/** Whether two pane views occupy the same unique split slot (same session, or both New session). */
-function sameSlotView(a: PaneView, b: PaneView): boolean {
-  return a.kind === 'new' ? b.kind === 'new' : viewKey(a) === viewKey(b)
-}
-
-/**
- * What showing a step again changes: panes updated together by the step (such as a split swap)
- * are restored from one snapshot so mutual swaps are not skipped as duplicates. A view that is
- * already shown in a pane outside the step's restoration set redirects focus there instead of
- * duplicating it; a closed pane falls back to the focused pane. Focus follows the recorded focus
- * pane (or its fallback/redirect). Settings and a Bot's settings show the page they showed then,
- * and close for a step taken with them closed.
- */
 function applyStep(s: ViewStore, step: Step): Partial<ViewStore> {
-  let layout = s.layout
-  const existingPanes = allPanes(layout)
-  const existingById = new Map(existingPanes.map((pane) => [pane.id, pane]))
-
-  const targetForStepPane = new Map<string, string>()
-  const pending = new Map<string, PaneView>()
-  for (const { id, view } of step.panes) {
-    if (existingById.has(id)) {
-      targetForStepPane.set(id, id)
-      pending.set(id, view)
-    }
-  }
-  for (const { id, view } of step.panes) {
-    if (existingById.has(id)) continue
-    const fallbackId = layout.focus
-    if (id === step.focus || (!pending.has(fallbackId) && fallbackId !== step.focus)) {
-      targetForStepPane.set(id, fallbackId)
-      pending.set(fallbackId, view)
-    }
-  }
-
-  // Skip any write whose view is already shown in a pane outside `pending`, iterating until a
-  // fixed point because a skipped pane keeps its existing view.
-  const redirected = new Map<string, string>()
-  let changed = true
-  while (changed) {
-    changed = false
-    for (const [targetId, view] of pending) {
-      const conflict = existingPanes.find(
-        (pane) => pane.id !== targetId && !pending.has(pane.id) && sameSlotView(pane.view, view),
-      )
-      if (conflict) {
-        pending.delete(targetId)
-        redirected.set(targetId, conflict.id)
-        changed = true
-      }
-    }
-  }
-
-  if (pending.size > 0) {
-    layout = mapPanes(layout, (pane) => {
-      const nextView = pending.get(pane.id)
-      return nextView ? { ...pane, view: nextView } : pane
-    })
-  }
-
-  const mappedFocus =
-    targetForStepPane.get(step.focus) ?? (existingById.has(step.focus) ? step.focus : null)
-  let focus = (mappedFocus ? (redirected.get(mappedFocus) ?? mappedFocus) : null) ?? layout.focus
-  if (!findPane(layout, focus)) focus = layout.focus
-  layout = focusPaneInLayout(layout, focus)
+  const layout = restoreHistoryLayout(s.layout,step)
   const main = step.page
     ? {
         layout,
