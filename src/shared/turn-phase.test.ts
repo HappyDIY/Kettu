@@ -180,8 +180,16 @@ describe('turnPhase while waiting on model response or retry (#6811)', () => {
     expect(isWaitingBackground(s)).toBe(false)
   })
 
+  it('waits for content before showing a streaming thought', () => {
+    for (const markdown of ['', ' \n']) {
+      expect(turnPhase(thread([{ ...streamingThought, markdown }])).phase).toBe('working')
+    }
+    expect(turnPhase(thread([{ ...streamingThought, markdown: 'A' }])).phase).toBe('thinking')
+  })
+
   it('reads a thought known by its estimate alone as thinking, unless the model went quiet', () => {
-    const thinking = { thinkingTokens: 0 }
+    expect(turnPhase(thread([userMsg], { thinkingTokens: 0 })).phase).toBe('working')
+    const thinking = { thinkingTokens: 1 }
     expect(turnPhase(thread([userMsg], thinking)).phase).toBe('thinking')
     expect(turnPhase(thread([completedTool], thinking)).phase).toBe('thinking')
     expect(turnPhase(thread([streamingReply], thinking)).phase).toBe('thinking')

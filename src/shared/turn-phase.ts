@@ -58,6 +58,11 @@ const QUIET = new Set([
 // The phase is read on every streamed chunk, so a long run of tool calls is read no further back.
 const LOOKBACK = 64
 
+/** A stream may announce an empty block before its first content token. */
+export function hasThoughtText(markdown: string): boolean {
+  return /\S/.test(markdown)
+}
+
 /**
  * The phase, from the turn's latest entries: a thought or a message of the agent that streams, or
  * the latest of the tool calls at the end that still runs. Finished tool calls at the end are
@@ -119,7 +124,11 @@ export function turnPhase(state: ThreadState | null | undefined): TurnPhase {
       return { phase: 'compacting', count: 1 }
     }
     if (quiet) return quiet
-    if (entry.kind === 'thought') return entry.streaming ? { phase: 'thinking', count: 1 } : WORKING
+    if (entry.kind === 'thought') {
+      return entry.streaming && hasThoughtText(entry.markdown)
+        ? { phase: 'thinking', count: 1 }
+        : WORKING
+    }
     if (entry.kind === 'agent') return entry.streaming ? { phase: 'writing', count: 1 } : WORKING
     // The turn's own message, or anything that ends a step.
     return WORKING
@@ -133,7 +142,7 @@ export function turnPhase(state: ThreadState | null | undefined): TurnPhase {
 }
 
 function estimatesThought({ session }: ThreadState): boolean {
-  return session.status === 'running' && (session.thinkingTokens ?? null) !== null
+  return session.status === 'running' && (session.thinkingTokens ?? 0) > 0
 }
 
 /** What a `waiting_model` phase says, on every surface that names it. */
@@ -155,9 +164,8 @@ export type ResponseStep = 'output' | 'work'
 const ASIDE = new Set(['notice', 'git', 'turn_end'])
 
 /**
- * The latest step `patches` carry, given the thread after them: `output` for a thought, which some
- * agents keep empty, or reply text, `work` for a tool call or anything else in the turn, null when
- * neither moved.
+ * The latest step `patches` carry, given the thread after them: `output` for thought or reply
+ * text, `work` for a tool call or anything else in the turn, null when neither moved.
  */
 export function latestResponseStep(
   thread: Pick<ThreadState, 'byId'>,
@@ -170,8 +178,9 @@ export function latestResponseStep(
     let id: string
     if (patch.op === 'entry.add') {
       id = patch.entry.id
-      if (patch.entry.kind === 'thought') return 'output'
-      text = patch.entry.kind === 'agent' ? patch.entry.markdown : undefined
+      if (patch.entry.kind === 'thought' || patch.entry.kind === 'agent') {
+        text = patch.entry.markdown
+      }
     } else if (patch.op === 'entry.appendText') {
       id = patch.id
       text = patch.text
@@ -187,7 +196,7 @@ export function latestResponseStep(
     const kind = patch.op === 'entry.add' ? patch.entry.kind : thread.byId[id]?.kind
     if (kind === undefined || ASIDE.has(kind)) continue
     if (kind !== 'agent' && kind !== 'thought') return 'work'
-    if (text) return 'output'
+    if (text && (kind === 'agent' || hasThoughtText(text))) return 'output'
   }
   return null
 }

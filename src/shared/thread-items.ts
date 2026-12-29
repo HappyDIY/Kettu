@@ -4,7 +4,7 @@
 // u user, s user message steered into a running turn, a agent, h thought, g groupable lookup,
 // t other tool, w tool waiting for permission, r tool whose request was answered, p compaction,
 // n plan (hidden), v approval message (hidden), x finished artifact write (hidden),
-// d dismissed notice (hidden),
+// d dismissed notice or empty thought (hidden),
 // e normal turn end, E abnormal turn end (cancelled, token limit, refusal),
 // m direct project/Bot memory write (folds as work),
 // k SSH command that succeeded (folds with the ones next to it), K SSH command that runs, failed or
@@ -18,7 +18,7 @@ const HIDDEN = /[nvxd]/g
 /**
  * The entries and their signature without the ones the thread does not draw: the plans, which
  * only the top bar shows, the messages Kettu sent as a card's answer, the finished writes to
- * artifacts, whose cards show them, and dismissed notices.
+ * artifacts, whose cards show them, dismissed notices and empty thoughts.
  */
 export function withoutHidden(
   order: string[],

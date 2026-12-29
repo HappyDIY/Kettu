@@ -47,7 +47,10 @@ export class ThinkingTokens {
       thought.open = true
       thought.tokens = null
     }
-    if (!thought.open || total === null) return [this.delivery(sessionId, null, true)]
+    // A zero estimate must not start the throttle before the first token arrives.
+    if (!thought.open || total === null || total === 0) {
+      return [this.delivery(sessionId, null, true)]
+    }
     const now = Date.now()
     if (thought.tokens === null || now - thought.shownAt >= SHOW_EVERY_MS) {
       thought.tokens = Math.max(thought.tokens ?? 0, total)

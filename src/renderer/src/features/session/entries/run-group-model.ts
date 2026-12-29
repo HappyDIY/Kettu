@@ -5,6 +5,7 @@ import {
   type AnyToolContent,
   type ThreadEntry,
 } from '@shared/thread'
+import type { ThoughtEntry } from '@shared/thought-auto-translate'
 import { onMediaCacheInvalidate } from '../media/grants'
 import { thoughtTitle, toolStep, type RunStep } from './helpers'
 import { drawnTiles, trailingPictures, type DrawnTile, type RowPicture } from './row-pictures'
@@ -34,7 +35,8 @@ export interface RunSnapshot {
   pictures: readonly RowPicture[]
   /** The places of the pictures its tools make, below its steps. */
   drawn: readonly DrawnTile[]
-  lastThoughtTitle: string | null
+  /** Keep only the title during streaming, then the exact source for translation lookup. */
+  lastThought: ThoughtEntry | string | null
 }
 
 export function sameDiffs(a: readonly AnyToolContent[], b: readonly AnyToolContent[]): boolean {
@@ -130,7 +132,7 @@ function sameRunStep(a: RunStep | null, b: RunStep | null): boolean {
 export function sameRunSnapshot(a: RunSnapshot, b: RunSnapshot): boolean {
   if (a === b) return true
   if (
-    a.lastThoughtTitle !== b.lastThoughtTitle ||
+    a.lastThought !== b.lastThought ||
     a.items.length !== b.items.length ||
     !sameDiffs(a.diffs, b.diffs) ||
     !samePictures(a.pictures, b.pictures) ||
@@ -190,7 +192,7 @@ export function buildRunSnapshot(
       diffs: EMPTY_DIFFS,
       pictures: pictures.length > 0 ? pictures : EMPTY_PICTURES,
       drawn,
-      lastThoughtTitle: null,
+      lastThought: null,
     }
   }
 
@@ -201,12 +203,12 @@ export function buildRunSnapshot(
       if (isDiffContentItem(item)) diffs.push(item)
     }
   }
-  let lastThoughtTitle: string | null = null
+  let lastThought: RunSnapshot['lastThought'] = null
   if (running || latest) {
     for (let i = shown.length - 1; i >= 0; i--) {
       const entry = shown[i]!
       if (entry.kind !== 'thought') continue
-      lastThoughtTitle = thoughtTitle(entry.markdown)
+      lastThought = entry.streaming ? thoughtTitle(entry.markdown) : entry
       break
     }
   }
@@ -215,7 +217,7 @@ export function buildRunSnapshot(
     diffs: diffs.length > 0 ? diffs : EMPTY_DIFFS,
     pictures: pictures.length > 0 ? pictures : EMPTY_PICTURES,
     drawn,
-    lastThoughtTitle,
+    lastThought,
   }
 }
 
@@ -397,7 +399,7 @@ export function selectCachedRunSnapshot(params: {
         drawn: sameTiles(prevSnapshot.drawn, candidate.drawn)
           ? prevSnapshot.drawn
           : candidate.drawn,
-        lastThoughtTitle: candidate.lastThoughtTitle,
+        lastThought: candidate.lastThought,
       }
     : candidate
   const next: CachedRunSelection = {

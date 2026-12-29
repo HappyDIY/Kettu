@@ -23,17 +23,13 @@ import { useBotsStore } from '@renderer/stores/bots'
 import { useFindRevealNonce } from '@renderer/stores/find'
 import { useSessionsStore } from '@renderer/stores/sessions'
 import { prefersReducedMotion } from '@renderer/stores/settings'
-import {
-  thoughtTranslationOf,
-  useThoughtTranslationsStore,
-} from '@renderer/stores/thought-translations'
 import { isFresh, useThreadsStore } from '@renderer/stores/threads'
 import { useToolCard } from '@renderer/features/slots/tool-card'
 import { ToolCard } from '@renderer/features/slots/tool-slot'
 import { sshExecOfCall } from '../thread-items'
 import { FileAccessDoneBadge } from './file-access-entry'
 import { DrawingDetails, DrawnGallery } from './generated-images'
-import { thoughtTitle, toolLabel, webSources } from './helpers'
+import { toolLabel, webSources } from './helpers'
 import { MemoryStep } from './memory-entry'
 import { drawingOfEntry, drawnTiles, entryPictures, showsDrawn } from './row-pictures'
 import { RowThumbs } from './row-thumbs'
@@ -48,6 +44,7 @@ import {
   useAutoExpand,
   useThreadExpandPrefs,
 } from './use-opened'
+import { useThoughtTitle } from './use-thought-title'
 
 // Kept with the SSH cards, which few threads need.
 const SshExecDetails = lazyPart(() =>
@@ -481,20 +478,10 @@ function ThoughtStepCard({
   open: boolean
   opened: boolean
 }) {
-  const { t, i18n } = useTranslation('session')
-  const language = i18n.language || 'en'
-  const record = useThoughtTranslationsStore((s) =>
-    thoughtTranslationOf(s.records, sessionId, entry.id, entry.markdown, language),
-  )
+  const { t } = useTranslation('session')
+  const summary = useThoughtTitle(sessionId, entry)
   const hasText = useMemo(() => /\S/.test(entry.markdown), [entry.markdown])
   const canTranslate = hasText && !entry.streaming
-  const showingTranslation =
-    canTranslate &&
-    record.status === 'translated' &&
-    record.view === 'translation' &&
-    record.translation !== null
-  const summarySource = showingTranslation ? record.translation! : entry.markdown
-  const summary = useMemo(() => thoughtTitle(summarySource) ?? undefined, [summarySource])
   return (
     <ThoughtStep
       {...facts}

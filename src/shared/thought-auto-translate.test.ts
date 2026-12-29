@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { applyPatches, type Patch, type SessionStatus, type ThreadState } from './thread'
 import {
-  finishedThought,
+  finishedThoughts,
   thoughtNeedsTranslation,
   thoughtScript,
   TranslationRuns,
@@ -13,6 +13,9 @@ const CHINESE = '我需要先看一下会话存储的实现，再决定怎么修
 describe('thoughtNeedsTranslation', () => {
   it('takes prose that is not in the interface language', () => {
     expect(thoughtNeedsTranslation(ENGLISH, 'zh-CN')).toBe(true)
+    expect(thoughtNeedsTranslation('**Planning**', 'zh-CN')).toBe(true)
+    expect(thoughtNeedsTranslation('**Checking dependencies**', 'zh-CN')).toBe(true)
+    expect(thoughtNeedsTranslation('Reviewing recent changes', 'zh-CN')).toBe(true)
     expect(thoughtNeedsTranslation(CHINESE, 'en')).toBe(true)
     expect(
       thoughtNeedsTranslation('まずセッションの読み込みを確認してから直します。', 'zh-CN'),
@@ -58,13 +61,12 @@ function thought(id: string, streaming: boolean): Patch {
 }
 
 /** Applies the batches as a window does, and lists the thoughts it would translate. */
-function finishedIn(start: ThreadState, batches: Patch[][]): string[] {
+function finishedIn(start: ThreadState, batches: Patch[][], newestOnly = false): string[] {
   const ids: string[] = []
   let state = start
   for (const patches of batches) {
     const next = applyPatches(state, patches)
-    const entry = finishedThought(state, next, patches)
-    if (entry) ids.push(entry.id)
+    for (const entry of finishedThoughts(state, next, patches, newestOnly)) ids.push(entry.id)
     state = next
   }
   return ids
@@ -72,7 +74,7 @@ function finishedIn(start: ThreadState, batches: Patch[][]): string[] {
 
 const close = (id: string): Patch => ({ op: 'entry.update', id, changes: { streaming: false } })
 
-describe('finishedThought', () => {
+describe('finishedThoughts', () => {
   it('takes a thought once, when it stops streaming in a running turn', () => {
     expect(
       finishedIn(thread('running'), [
@@ -103,9 +105,10 @@ describe('finishedThought', () => {
     )
   })
 
-  it('takes only the newest of those that finished while the window was hidden', () => {
+  it('takes all live parts but only the newest after the window was hidden', () => {
     const patches = ['a', 'b', 'c'].flatMap((id) => [thought(id, true), close(id)])
-    expect(finishedIn(thread('running'), [patches])).toEqual(['c'])
+    expect(finishedIn(thread('running'), [patches])).toEqual(['a', 'b', 'c'])
+    expect(finishedIn(thread('running'), [patches], true)).toEqual(['c'])
   })
 })
 

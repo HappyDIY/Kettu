@@ -50,6 +50,7 @@ import {
   useAutoExpand,
   useThreadExpandPrefs,
 } from './use-opened'
+import { useThoughtTitle } from './use-thought-title'
 
 interface RunGroupProps {
   sessionId: string
@@ -197,6 +198,7 @@ export const RunGroup = memo(function RunGroup({
   const labels = useToolCallLabels()
   const animation = useEntryAnimation(sessionId, entryIds[0]!)
   const snapshot = useRunSnapshot(sessionId, projectPath, entryIds, latest)
+  const lastThoughtTitle = useThoughtTitle(sessionId, snapshot.lastThought)
   // Loads the counts of every edit's diffs, which the line then reads from the cache.
   useDiffStats(snapshot.diffs)
   const prefs = useThreadExpandPrefs()
@@ -438,13 +440,13 @@ export const RunGroup = memo(function RunGroup({
       ? `${part.text} +${stats.insertions} −${stats.deletions}`
       : part.text
   })
-  if (snapshot.lastThoughtTitle) texts.push(snapshot.lastThoughtTitle)
+  if (lastThoughtTitle) texts.push(lastThoughtTitle)
   if (fold) texts.push(...fold.extra)
   const label = texts.join(t('summary.separator'))
   const ongoing = progress !== null && callText !== ''
   const thinking =
     ongoing && !progress.running && snapshot.items.at(-1)?.kind === 'thought'
-      ? snapshot.lastThoughtTitle
+      ? lastThoughtTitle
       : null
   const pending = snapshot.drawn.filter((tile) => tile.state === 'drawing').length
   const drawing =

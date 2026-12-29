@@ -11,6 +11,10 @@ export type ThoughtScript = 'latin' | 'zh' | 'ja' | 'ko' | 'other'
 /** Fewer words, or characters of a script without spaces, are too little to tell or translate. */
 const MIN_WORDS = 5
 const MIN_CHARS = 8
+// Codex often sends a whole summary as a two- to four-word bold title.
+const MIN_PLAIN_TITLE_WORDS = 2
+const MARKED_TITLE = /^(?:(\*\*|__).+\1|#{1,6}[ \t]+.+)$/
+const PLAIN_TITLE = /^\p{Lu}.*[^.!?\n\r]$/u
 
 const FENCED_CODE = /^[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^[ \t]*\1[^\n]*$|(?![\s\S]))/gm
 const INLINE_CODE = /(`+)[^\n]*?\1/g
@@ -51,7 +55,10 @@ export function thoughtScript(markdown: string): ThoughtScript | null {
   }
   if (other >= MIN_CHARS * 2 && other >= words * 4 && other > cjk) return 'other'
   // Prose quoting a label in another script stays prose; tokens that are mostly symbols are code.
-  if (words >= MIN_WORDS && words * 2 >= tokens && (cjk + other) * 4 <= words) return 'latin'
+  const line = markdown.trim()
+  if (!words || words * 2 < tokens || (cjk + other) * 4 > words) return null
+  if (words >= MIN_WORDS || MARKED_TITLE.test(line)) return 'latin'
+  if (words >= MIN_PLAIN_TITLE_WORDS && words === tokens && PLAIN_TITLE.test(line)) return 'latin'
   return null
 }
 
@@ -71,30 +78,33 @@ function inTurn(state: ThreadState): boolean {
   return state.session.status === 'running' || state.session.status === 'awaiting_permission'
 }
 
-/**
- * The thought these live patches finished, or null. Only a running turn finishes one: a replayed
- * or loaded thread never does. Patches that waited while the window was hidden may finish many at
- * once, of which only the newest counts, so coming back does not translate them in bulk.
- */
-export function finishedThought(
+/** Collect each completed summary once, even when several parts arrive in one frame. */
+export function finishedThoughts(
   before: ThreadState,
   after: ThreadState,
   patches: readonly Patch[],
-): ThoughtEntry | null {
-  if (!inTurn(before) && !inTurn(after)) return null
-  if (patches.some((patch) => patch.op === 'thread.reset')) return null
+  newestOnly: boolean,
+): ThoughtEntry[] {
+  if (!inTurn(before) && !inTurn(after)) return []
+  if (patches.some((patch) => patch.op === 'thread.reset')) return []
+  let finished: Set<ThoughtEntry> | undefined
   for (let i = patches.length - 1; i >= 0; i--) {
     const patch = patches[i]!
     const id =
       patch.op === 'entry.add' ? patch.entry.id : patch.op === 'entry.update' ? patch.id : null
     if (id === null || !Object.hasOwn(after.byId, id)) continue
     const entry = after.byId[id]
-    if (entry?.kind !== 'thought' || entry.streaming) continue
+    if (entry?.kind !== 'thought' || entry.streaming || !/\S/.test(entry.markdown)) continue
     const earlier = Object.hasOwn(before.byId, id) ? before.byId[id] : undefined
-    if (earlier?.kind === 'thought' && !earlier.streaming) continue
-    return entry
+    // The final summary may correct the text of a part that already stopped streaming.
+    if (earlier?.kind === 'thought' && !earlier.streaming && earlier.markdown === entry.markdown) {
+      continue
+    }
+    if (newestOnly) return [entry]
+    finished ??= new Set()
+    finished.add(entry)
   }
-  return null
+  return finished ? [...finished].reverse() : []
 }
 
 /** The most automatic attempts remembered; the oldest go first. */

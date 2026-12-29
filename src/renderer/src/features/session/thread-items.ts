@@ -3,6 +3,7 @@ import {
   isMemoryStep,
   isStepInfoNotice,
   toolContentItems,
+  type Patch,
   type SshExecEntry,
   type ThreadEntry,
   type ThreadState,
@@ -10,6 +11,7 @@ import {
 import { fenceBareJson } from '@shared/markdown-bare-json'
 import { linkSshExecs, NO_SSH_LINKS, sshExecChar, type SshExecLinks } from '@shared/ssh-exec-link'
 import type { Item } from '@shared/thread-items'
+import { hasThoughtText } from '@shared/turn-phase'
 import { isArtifactWrite } from './entries/artifact-writes'
 import { isQuietSwarmTool } from './entries/agy-tools'
 import { drawnHeight } from './entries/drawn-rows'
@@ -67,6 +69,27 @@ function estimateCacheFor(
     byIdEstimateCaches.set(byId, cache)
   }
   return cache
+}
+
+/**
+ * Whether applying `patches` to `state` is guaranteed not to change entry order or any entry's
+ * structural signature character, so the cached signature slot can be reused in O(1).
+ */
+export function preservesSignature(state: ThreadState, patches: readonly Patch[]): boolean {
+  for (const patch of patches) {
+    if (patch.op === 'session.update') continue
+    if (patch.op === 'entry.appendText') {
+      const entry = state.byId[patch.id]
+      if (entry?.kind === 'thought' && !hasThoughtText(entry.markdown)) return false
+      continue
+    }
+    if (patch.op === 'entry.appendOutput') {
+      const entry = state.byId[patch.id]
+      if (!entry || (entry.kind === 'tool' && entry.status !== 'completed')) continue
+    }
+    return false
+  }
+  return true
 }
 
 /**
@@ -150,7 +173,7 @@ function charOf(entry: ThreadEntry | undefined): string {
   if (entry.kind === 'user') return entry.approval ? 'v' : entry.steered ? 's' : 'u'
   if (entry.kind === 'agent') return 'a'
   if (entry.kind === 'turn_end') return entry.stopReason === 'end_turn' ? 'e' : 'E'
-  if (entry.kind === 'thought') return 'h'
+  if (entry.kind === 'thought') return hasThoughtText(entry.markdown) ? 'h' : 'd'
   if (entry.kind === 'plan') return 'n'
   if (entry.kind === 'compaction') return 'p'
   if (entry.kind === 'memory') return isMemoryStep(entry) ? 'm' : 'o'

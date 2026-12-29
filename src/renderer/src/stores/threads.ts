@@ -29,7 +29,7 @@ import {
   type ThreadState,
   type UserContent,
 } from '@shared/thread'
-import { finishedThought, type ThoughtEntry } from '@shared/thought-auto-translate'
+import { finishedThoughts, type ThoughtEntry } from '@shared/thought-auto-translate'
 import {
   advanceWritingActivity,
   isWritingStalled,
@@ -51,7 +51,7 @@ import {
 import { toolFileChange } from '@renderer/features/session/media/tool-changes'
 import { forgetOutline, invalidateOutlines } from '@renderer/features/session/outline/outline-cache'
 import { forgetReadingPosition } from '@renderer/features/session/reading-position'
-import { shareSignatureSlot } from '@renderer/features/session/thread-items'
+import { preservesSignature, shareSignatureSlot } from '@renderer/features/session/thread-items'
 import { KeepTrying, timedOut } from '@renderer/lib/keep-trying'
 import { isPageHidden, subscribePageVisibility } from '@renderer/lib/page-visibility'
 import { sessionFolder } from '@renderer/lib/session-folder'
@@ -417,6 +417,8 @@ let queue: PatchBatch[] = []
  * no frames, so without it the queue would grow with every batch for as long as it stays hidden.
  */
 const queuedLast = new Map<string, PatchBatch>()
+// A restored window must not request translations for its entire backlog.
+const hiddenBatches = new WeakSet<PatchBatch>()
 /** Sessions whose queued patches were dropped for a snapshot, read once a frame runs. */
 const resync = new Set<string>()
 /** How many patches of one session wait for a frame before they give way to a snapshot. */
@@ -619,22 +621,6 @@ function receiveSnapshot(
   }
 }
 
-/**
- * Whether applying `patches` to `state` is guaranteed not to change entry order or any entry's
- * structural signature character, so the cached signature slot can be reused in O(1).
- */
-function preservesSignature(state: ThreadState, patches: readonly Patch[]): boolean {
-  for (const patch of patches) {
-    if (patch.op === 'entry.appendText' || patch.op === 'session.update') continue
-    if (patch.op === 'entry.appendOutput') {
-      const entry = state.byId[patch.id]
-      if (!entry || (entry.kind === 'tool' && entry.status !== 'completed')) continue
-    }
-    return false
-  }
-  return true
-}
-
 function clearBackgroundTimer(): void {
   if (backgroundTimer !== null) {
     clearTimeout(backgroundTimer)
@@ -737,7 +723,7 @@ function flush(mode: ThreadFlushMode = 'all'): void {
   const now = performance.now()
   let next: Record<string, Replica> | null = null
   const refetch = new Set<string>()
-  const finished = new Map<string, ThoughtEntry>()
+  const finished: [string, ThoughtEntry][] = []
 
   for (const batch of batches) {
     const replica = (next ?? replicas)[batch.sessionId]
@@ -818,8 +804,10 @@ function flush(mode: ThreadFlushMode = 'all'): void {
         now,
       )
       const writingStalled = setWritingActivity(batch.sessionId, activity, now)
-      const thought = finishedThought(prevState, state, batch.patches)
-      if (thought) finished.set(batch.sessionId, thought)
+      const newestOnly = hiddenBatches.has(batch) || !isFrameEligibleSession(batch.sessionId)
+      for (const thought of finishedThoughts(prevState, state, batch.patches, newestOnly)) {
+        finished.push([batch.sessionId, thought])
+      }
       next ??= { ...replicas }
       next[batch.sessionId] = {
         ...replica,
@@ -1012,6 +1000,7 @@ export function receiveBatch(batch: PatchBatch): void {
     if (same && batch.seq <= last.seq) return
     const keepUrgent = urgent || urgentSessions.has(sessionId)
     if (same && firstSeq(batch) === last.seq + 1) {
+      if (isPageHidden()) hiddenBatches.add(last)
       const end = last.patches.pop()
       last.patches.push(...coalescePatches(end ? [end, ...batch.patches] : batch.patches))
       last.seq = batch.seq
@@ -1040,6 +1029,7 @@ export function receiveBatch(batch: PatchBatch): void {
     epoch: batch.epoch,
     patches: [...batch.patches],
   }
+  if (isPageHidden()) hiddenBatches.add(own)
   queue.push(own)
   queuedLast.set(sessionId, own)
   scheduleFlushFor(sessionId, urgent)
