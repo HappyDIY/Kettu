@@ -9532,6 +9532,21 @@ export class SessionManager {
     return null
   }
 
+  usesNativeComputerUse(
+    sessionId: string,
+    record = this.live.get(sessionId)?.record ?? this.records.get(sessionId),
+  ): boolean {
+    // Keep unattended and delegated work behind Kettu's per-turn permission checks.
+    return (
+      record?.origin === 'user' &&
+      harnessOf(record.agentId) === 'codex' &&
+      !record.bot &&
+      !record.startedBy &&
+      !record.remoteStartedBy &&
+      !this.live.get(sessionId)?.routineScope
+    )
+  }
+
   /** The session took or released the computer, or moved to another app: its bar shows it. */
   computerUsing(sessionId: string, view: ComputerUseView | null): void {
     const live = this.live.get(sessionId)
@@ -11553,7 +11568,10 @@ export class SessionManager {
     }
     const computerUseEnabled = this.deps.computerUseEnabled?.()
     const disableNativeComputerUse =
-      computerUseEnabled === false || (reached && computerUseEnabled === true)
+      computerUseEnabled === false ||
+      (computerUseEnabled === true &&
+        (reached || harness === 'codex') &&
+        !this.usesNativeComputerUse(sessionId, record))
     const disableDefaultModeRequestUserInput = shouldDisableDefaultModeRequestUserInput(record)
     const liveForPerms = this.live.get(sessionId)
     const enforcePermissions =

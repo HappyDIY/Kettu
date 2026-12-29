@@ -1559,8 +1559,8 @@
     "enabled": {
       "name": "允许智能体使用这台电脑",
       "name_web": "允许智能体使用 {{host}}",
-      "description": "在你从这台电脑发出的回合里，智能体可以读取应用的窗口，并在后台点击和输入。每个应用在一个会话里第一次使用前都会先问你。",
-      "description_web": "在从 {{host}} 发出的回合里，智能体可以读取 {{host}} 上应用的窗口，并在后台点击和输入。每个应用在一个会话里第一次使用前都会先询问。",
+      "description": "普通 Codex 会话使用原生 Computer Use。Kettu 内置工具在每个会话首次操作应用前会请求授权。这里的应用名单和停止快捷键仅适用于内置工具。",
+      "description_web": "普通 Codex 会话使用原生 Computer Use。Kettu 内置工具在每个会话首次操作应用前会请求授权。这里的应用名单和停止快捷键仅适用于内置工具。",
       "keywords": "computer use 电脑 桌面 应用 屏幕 鼠标 键盘 辅助功能 自动化"
     },
     "allowRemoteAgentAutomation": {

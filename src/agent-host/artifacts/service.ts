@@ -261,6 +261,7 @@ export interface ArtifactServiceDeps extends ArtifactToolsDeps {
   terminals?: Omit<TerminalToolDeps, 'sessionOf' | 'folderOf'>
   /** The computer use tools; without it the service lists none. */
   computer?: ComputerCalls
+  usesNativeComputerUse?(sessionId: string): boolean
   /** The workflow tools; without them the service lists none. */
   workflow?: WorkflowToolsDeps
   /** 工作流卡片工具在服务端完成执行后的通知，供宿主在 ACP 省略输出时补齐卡片元数据。 */
@@ -1141,8 +1142,10 @@ export class ArtifactService {
     )
     const disabledSkills = this.deps.disabledBuiltinSkills?.()
     const browserNavigateOff = this.isToolDisabledForSession('browser_navigate', sessionId)
+    const computer = this.computerOnFor(sessionId)
     return {
-      computer: this.computerOn,
+      computer,
+      ...(this.computerOn && !computer ? { nativeComputer: true } : {}),
       market: this.marketOn,
       ...(this.deps.extensions !== undefined ? { extensions: true } : {}),
       suggest: this.workflowTools?.suggests ?? false,
@@ -1199,7 +1202,13 @@ export class ArtifactService {
     return this.guideFlagsFor(null)
   }
 
-  /** Whether Computer use is available on this host and enabled in host settings. */
+  private computerOnFor(sessionId: string | null): boolean {
+    if (!this.computerOn) return false
+    if (sessionId === null) return true
+    const owner = this.deps.browserSession?.(sessionId) ?? sessionId
+    return !this.deps.usesNativeComputerUse?.(owner)
+  }
+
   private get computerOn(): boolean {
     return this.deps.computer !== undefined && this.deps.computer.enabled?.() !== false
   }
@@ -1430,7 +1439,7 @@ export class ArtifactService {
       : this.skillTools
     const base = this.terminalTools?.listed(this.serviceTools) ?? this.serviceTools
     const devicesOn = this.devicesOn
-    const computerOn = this.computerOn
+    const computerOn = this.computerOnFor(sessionId)
     const filteredBase = base.flatMap((tool) => {
       if (!devicesOn && isDeviceToolName(tool.name)) return []
       if (!computerOn && isComputerToolName(tool.name)) return []
@@ -1620,7 +1629,7 @@ export class ArtifactService {
       revision,
       (name) =>
         (!hasGuideTopics && name === GUIDE_TOOL) ||
-        (this.deps.computer?.enabled?.() === false && isComputerToolName(name)) ||
+        (!flags.computer && isComputerToolName(name)) ||
         (this.memoryTools !== null &&
           !this.memoryEnabledForGrant(grant, grantSessionId) &&
           isMemoryToolName(name)) ||
@@ -3186,9 +3195,10 @@ export class ArtifactService {
     }
     const computer = this.deps.computer
     if (computer && isComputerToolName(name)) {
-      if (!this.computerOn) {
-        const message =
-          'Computer use is disabled in Kettu settings. Turn on “Allow agents to use this computer” in Settings › Permissions › Computer use first.'
+      if (!this.computerOnFor(caller.sessionId)) {
+        const message = this.computerOn
+          ? 'This session uses native Computer use. Kettu desktop tools are unavailable.'
+          : 'Computer use is disabled in Kettu settings. Turn on “Allow agents to use this computer” in Settings › Permissions › Computer use first.'
         return {
           content: [{ type: 'text', text: message }],
           structuredContent: { code: 'unavailable', message },

@@ -2937,6 +2937,7 @@ export class AgentHost {
         shared: (sessionId, tabId) => sharedWith(this.sharedTabs, tabId, sessionId),
       },
       browserSession: (sessionId) => this.sessions.browserSession(sessionId),
+      usesNativeComputerUse: (sessionId) => this.sessions.usesNativeComputerUse(sessionId),
       devices: {
         call: (call) => this.deviceCall(call),
         agentName: (sessionId) =>

@@ -45979,7 +45979,7 @@ describe('Pi fork branch leaf and image steer requeue (#5980, #5981)', () => {
     await sessions.shutdown()
   })
 
-  it('wires disableNativeComputerUse into SessionOptions when computerUse.enabled is false or Kettu MCP manages computer use (#6145)', async () => {
+  it('respects the Computer use switch for Codex with and without Kettu MCP', async () => {
     let computerUseEnabled = false
     let attachKettuMcp = false
     const seen: SessionOptions[] = []
@@ -46056,12 +46056,11 @@ describe('Pi fork branch leaf and image steer requeue (#5980, #5981)', () => {
     await sessions.create({ agentId: 'codex', projectPath: '/repo' })
     expect(seen[0]?.disableNativeComputerUse).toBe(true)
 
-    // 2. computerUse.enabled = true with Kettu MCP attached -> disableNativeComputerUse: true
-    //    so Codex routes computer use through Kettu's denylist-enforced computer_* MCP tools.
+    // Kettu MCP still supplies other tools alongside native Codex Computer use.
     computerUseEnabled = true
     attachKettuMcp = true
     await sessions.create({ agentId: 'codex', projectPath: '/repo' })
-    expect(seen[1]?.disableNativeComputerUse).toBe(true)
+    expect(seen[1]?.disableNativeComputerUse).toBeUndefined()
 
     // 3. computerUse.enabled = true without Kettu MCP attached -> native flag not forced off.
     attachKettuMcp = false

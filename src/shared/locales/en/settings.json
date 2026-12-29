@@ -1562,8 +1562,8 @@
     "enabled": {
       "name": "Let agents use this computer",
       "name_web": "Let agents use {{host}}",
-      "description": "Agents read the windows of your apps and click and type in them, in the background, for turns you send from this computer. Each app asks you before its first use in a session.",
-      "description_web": "Agents read the windows of apps on {{host}} and click and type in them, in the background, for turns sent from {{host}}. Each app asks before its first use in a session.",
+      "description": "Interactive Codex sessions use native Computer use. Kettu’s built-in tools ask before using an app for the first time in a session. The app lists and stop shortcut here apply only to those tools.",
+      "description_web": "Interactive Codex sessions use native Computer use. Kettu’s built-in tools ask before using an app for the first time in a session. The app lists and stop shortcut here apply only to those tools.",
       "keywords": "computer use desktop apps screen mouse keyboard accessibility automation"
     },
     "allowRemoteAgentAutomation": {

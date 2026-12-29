@@ -394,7 +394,8 @@ export function serviceInstructions(
   const browserOn = isGuideGroupEnabled('browser', flags)
   const devicesOn = isGuideGroupEnabled('devices', flags)
   const terminalOn = isGuideGroupEnabled('terminal', flags)
-  const computerOn = isGuideGroupEnabled('computer', flags)
+  const builtinComputer = isGuideGroupEnabled('computer', flags)
+  const computerOn = builtinComputer || flags.nativeComputer
   const artifactsOn = isGuideGroupEnabled('artifacts', flags)
   const sessionsOn = isGuideGroupEnabled('sessions', flags)
   const reportsOn = isGuideGroupEnabled('reports', flags)
@@ -561,9 +562,9 @@ export function serviceInstructions(
         ]
       : []),
     ...(terminalOn ? [terminalLine()] : []),
-    ...(computerOn
+    ...(builtinComputer
       ? [
-          'Computer use: computer_* (built-in MCP, incl. Codex) operates desktop apps only when asked; ' +
+          'Computer use: computer_* (built-in MCP) operates desktop apps only when asked; ' +
             `Kettu, System Settings, password managers, terminals and browsers are denylisted${
               isGuideGroupEnabled('settings', flags) || browserOn
                 ? ' (use settings/browser tools)'
