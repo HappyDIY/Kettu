@@ -4109,6 +4109,7 @@ export class CodexConnection implements AgentConnection {
           filePath: record.rolloutPath,
         })
         if (this.isClosed || this.threads.get(record.id) !== record) return
+        record.contextTracker.publishOpening(this.targets.get(record.id))
         const liveLast = record.usage?.last
         const liveLastTotal =
           liveLast && (liveLast.inputTokens > 0 || liveLast.outputTokens > 0)
@@ -4632,6 +4633,11 @@ export class CodexConnection implements AgentConnection {
       record.deferredModeSync = false
       const response = await this.startTurn(record, userInputs(prompt, options))
       sent?.(response.turn.id)
+      if (!record.prompted && !record.hidden && sent && !options?.interSession) {
+        record.contextTracker.captureOpening(response.turn.id, prompt)
+        // Give app-server time to flush the first batch even if the model takes a while to reply.
+        void this.closedOrAfter(record.id, 500).then(() => this.scheduleContextSync(record.id))
+      }
       return response.turn.id
     })
   }

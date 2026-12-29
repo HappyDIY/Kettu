@@ -74,6 +74,7 @@ import { OutOfCreditEnd } from './out-of-credit'
 import { UpdateResumeBlockedNotice } from './update-resume-notice'
 import { WorkflowApprovedNotice } from './workflow-approved-notice'
 import { splitLinks } from './text-links'
+import { InitialContextNote } from './initial-context-note'
 import { AttachedNote } from './attached-note'
 import { RewrittenNote } from './plugin-marks'
 import { ChannelSource } from './channel-source'
@@ -231,6 +232,7 @@ export const UserEntry = memo(function UserEntry({
           content={rest}
         />
       )}
+      {!!entry.injectedContext?.length && <InitialContextNote sections={entry.injectedContext} />}
       {entry.attached?.map((attached) => (
         <AttachedNote key={attached.pluginId} attached={attached} />
       ))}

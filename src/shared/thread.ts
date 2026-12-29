@@ -49,6 +49,7 @@ import {
 import { parseFromChannel, type FromChannel } from './from-channel'
 import type { QueuedComments } from './queued-comments'
 import type { Platform } from './platform'
+import { isCommandRun, isInjectedContext, type InjectedContext } from './thread-user'
 import type { PluginItemRef } from './plugin-item-ref'
 import {
   isPluginApproval,
@@ -1409,6 +1410,7 @@ export type ThreadEntry =
       agentRef?: string
       /** What plugins attached to the message before it went to the agent; the text stays as written. */
       attached?: PluginAttached[]
+      injectedContext?: InjectedContext[]
       /** For a side chat's message: up to when it read the main chat, and the turns new since. */
       read?: { at: number; turns?: number }
       /** Plugins changed the text before it went to the agent; `content` is what they made of it. */
@@ -4235,26 +4237,6 @@ export function isAttachment(value: unknown): value is Attachment {
   )
 }
 
-function isCommandOrigin(value: unknown): value is CommandOrigin {
-  if (!isRecord(value)) return false
-  if (value.kind === 'user') return true
-  return (
-    value.kind === 'plugin' &&
-    typeof value.id === 'string' &&
-    typeof value.name === 'string' &&
-    typeof value.title === 'string'
-  )
-}
-
-function isCommandRun(value: unknown): value is CommandRun {
-  return (
-    isRecord(value) &&
-    typeof value.name === 'string' &&
-    typeof value.sent === 'string' &&
-    isCommandOrigin(value.origin)
-  )
-}
-
 export function isUserContent(value: unknown): value is UserContent {
   if (!isRecord(value)) return false
   if (value.type === 'text') {
@@ -4494,6 +4476,8 @@ export function isThreadEntry(value: unknown): value is ThreadEntry {
       return (
         isListOf(value.content, isUserContent) &&
         (value.agentRef === undefined || typeof value.agentRef === 'string') &&
+        (value.injectedContext === undefined ||
+          isListOf(value.injectedContext, isInjectedContext)) &&
         (value.attached === undefined || isListOf(value.attached, isPluginAttached)) &&
         (value.rewritten === undefined || isPluginRewritten(value.rewritten)) &&
         (value.channel === undefined || parseFromChannel(value.channel) !== undefined)

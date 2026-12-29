@@ -19,28 +19,15 @@ import {
   zstdSource,
   type ByteSource,
 } from '../usage/lines'
+import { CodexInitialContext, isContextualUserText } from './initial-context'
+import type { PromptBlock, SessionTarget } from '../connection'
+
+export { isContextualUserText } from './initial-context'
 
 const DEFAULT_FUNCTION_NAMESPACE = 'default'
 const RESIZED_IMAGE_BYTES_ESTIMATE = 7373
 const SUMMARY_PREFIX =
   'Another language model started to solve this problem and produced a summary of its thinking process. You also have access to the state of the tools that were used by that language model. Use this to build on the work that has already been done and avoid duplicating work. Here is the summary produced by the other language model, use the information in this summary to assist with your own analysis:\n'
-
-const CONTEXTUAL_USER_PREFIXES = [
-  '# agents.md instructions for ',
-  '<instructions>',
-  '<user_instructions>',
-  '<environment_context>',
-  '<environments>',
-  '<additional_context>',
-  '<agent_message_board>',
-  '<skill>',
-  '<user_shell_command>',
-  '<turn_aborted>',
-  '<subagent_notification>',
-  '<internal_context>',
-  '<recommended_plugins>',
-  '<permissions instructions>',
-]
 
 const INTER_AGENT_ASSISTANT_PREFIXES = ['<subagent_notification>', '<inter_agent_communication>']
 
@@ -234,11 +221,6 @@ export function isModelGeneratedItem(item: Rec): boolean {
   )
 }
 
-export function isContextualUserText(text: string): boolean {
-  const lower = text.trimStart().toLowerCase()
-  return CONTEXTUAL_USER_PREFIXES.some((prefix) => lower.startsWith(prefix))
-}
-
 function isInterAgentAssistantText(text: string): boolean {
   const lower = text.trimStart().toLowerCase()
   return INTER_AGENT_ASSISTANT_PREFIXES.some((prefix) => lower.startsWith(prefix))
@@ -317,6 +299,7 @@ export interface CodexContextUsageSnapshot {
  * that codex-rs uses for auto-compaction.
  */
 export class CodexContextAccumulator {
+  opening: CodexInitialContext | null = null
   private items: HistoryItemSummary[] = []
   private lastModelOutputItemCount = 0
   private lastServerReportedUsageItemCount = 0
@@ -327,6 +310,7 @@ export class CodexContextAccumulator {
   private lastTotalSignature: string | null = null
 
   reset(): void {
+    this.opening?.reset()
     this.items = []
     this.lastModelOutputItemCount = 0
     this.lastServerReportedUsageItemCount = 0
@@ -341,6 +325,8 @@ export class CodexContextAccumulator {
     // Fast substring pre-filter avoids parsing unrelated rollout records (e.g. turn_context, deltas).
     const head = line.slice(0, 180)
     const relevant =
+      (this.opening !== null &&
+        (head.includes('"session_meta"') || head.includes('"turn_context"'))) ||
       head.includes('"response_item"') ||
       head.includes('"token_count"') ||
       head.includes('"token_usage_record"') ||
@@ -362,6 +348,10 @@ export class CodexContextAccumulator {
     const type = asString(record.type)
     const payload = asRecord(record.payload)
     if (!payload) return
+
+    if (this.opening) {
+      this.opening.read(type, payload, type === 'response_item' && isModelGeneratedItem(payload))
+    }
 
     if (type === 'response_item') {
       const summary = summarizeResponseItem(payload)
@@ -531,6 +521,16 @@ export class CodexRolloutContextTracker {
     this.zstMtimeMs = null
     this.tooLarge = false
     this.cached = null
+  }
+
+  captureOpening(turnId: string, prompt: readonly PromptBlock[]): void {
+    // Usage notifications can race the turn/start response.
+    if (this.offset || this.zstMtimeMs !== null) this.reset()
+    this.accumulator.opening = new CodexInitialContext(turnId, prompt)
+  }
+
+  publishOpening(target: SessionTarget | undefined): void {
+    if (this.accumulator.opening?.publish(target)) this.accumulator.opening = null
   }
 
   latest(): CodexContextUsageSnapshot | null {

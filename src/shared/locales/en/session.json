@@ -966,6 +966,16 @@
     "sendOriginal": "Send as I wrote it",
     "attached": "Added by {{plugin}}",
     "attachedItems": "Added by {{plugin}}: {{items}}",
+    "context": {
+      "label": "Injected context ({{count}})",
+      "base": "Base instructions",
+      "developer": "Developer instructions",
+      "project": "Project instructions",
+      "environment": "Environment",
+      "permissions": "Permissions",
+      "skills": "Skills",
+      "context": "Additional context"
+    },
     "showAttached": "Show what was added",
     "hideAttached": "Hide what was added",
     "attachedFailed": "Couldn’t add {{items}}: {{why}}",

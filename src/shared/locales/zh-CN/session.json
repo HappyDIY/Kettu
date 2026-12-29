@@ -921,6 +921,16 @@
     "sendOriginal": "按原文重发",
     "attached": "{{plugin}} 添加了内容",
     "attachedItems": "{{plugin}} 添加了：{{items}}",
+    "context": {
+      "label": "注入的上下文（{{count}} 项）",
+      "base": "基础指令",
+      "developer": "开发者指令",
+      "project": "项目指令",
+      "environment": "运行环境",
+      "permissions": "权限",
+      "skills": "技能",
+      "context": "附加上下文"
+    },
     "showAttached": "查看添加的内容",
     "hideAttached": "收起添加的内容",
     "attachedFailed": "无法添加 {{items}}：{{why}}",
