@@ -409,7 +409,14 @@ export type ThreadItem = ItemTimes &
         agentThreadId: string
         agentPath: string
       }
-    | { type: 'webSearch'; id: string; query: string; action: WebSearchAction | null }
+    | {
+        type: 'webSearch'
+        id: string
+        query: string
+        action: WebSearchAction | null
+        /** Newer app-servers may include opaque standalone search results. */
+        results?: JsonValue[] | null
+      }
     | { type: 'imageView'; id: string; path: string }
     | {
         type: 'imageGeneration'

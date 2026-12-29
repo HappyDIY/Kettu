@@ -21,6 +21,7 @@
     "memory_other": "更新了 {{count}} 次记忆",
     "execute_other": "运行了 {{count}} 条命令",
     "search_other": "搜索了 {{count}} 次",
+    "webSearch_other": "已搜索网页 {{count}} 次",
     "fetch_other": "获取了 {{count}} 个网页",
     "tool_other": "使用了 {{count}} 个工具",
     "read_other": "读取了 {{count}} 个文件",

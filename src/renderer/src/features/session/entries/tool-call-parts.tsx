@@ -15,14 +15,17 @@ import {
 } from '@renderer/components/ui/context-menu'
 import { Spinner } from '@renderer/components/ui/spinner'
 import { copyOrTell } from '@renderer/lib/clipboard'
+import { attachGlideFill, supportsFineHover } from '@renderer/lib/glide-fill'
 import { errorMessage } from '@renderer/lib/host'
 import { useFindRevealNonce } from '@renderer/stores/find'
 import { loadFullEntry } from '@renderer/stores/threads'
 import { toolMedia } from '../media/named'
 import { Clamp } from '../clamp'
+import { LinkConfirm } from '../link-confirm'
+import { WebLink } from '../markdown/web-link'
 import { useEntry } from '../use-thread'
 import { DiffCounts } from './diff-counts'
-import { toolLabel } from './helpers'
+import { toolLabel, webSources } from './helpers'
 import { fenceBody, numberedRead } from './read-code'
 import { extractCommandContent } from './shell'
 import { ShellBlock } from './shell-block'
@@ -34,6 +37,14 @@ import { useDiffStats } from './use-diff-stats'
 import { expandPrefsKey, shouldAutoExpandFull, useThreadExpandPrefs } from './use-opened'
 
 type ContentPart = { item: ToolContent; index: number }
+
+function attachSourceGlide(grid: HTMLDivElement | null) {
+  if (!grid || !supportsFineHover()) return
+  return attachGlideFill(grid, {
+    resolve: (target) => target.closest('a'),
+    followFocus: true,
+  })
+}
 
 const isDiffPart = (
   part: ContentPart,
@@ -105,6 +116,18 @@ export const ToolBody = memo(function ToolBody({
     ) : (
       <div className="flex items-center justify-center py-3">
         <Spinner className="size-4 text-muted-foreground" />
+      </div>
+    )
+  }
+  const sources = webSources(entry)
+  if (sources) {
+    return (
+      <div ref={attachSourceGlide} className="ks-web-sources" data-search-body="">
+        {sources.map(({ ref }, index) => (
+          <WebLink key={`${ref.uri}:${index}`} url={ref.uri} confirm={LinkConfirm} source>
+            {ref.name}
+          </WebLink>
+        ))}
       </div>
     )
   }

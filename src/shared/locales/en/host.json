@@ -1516,6 +1516,7 @@
       "editFiles": "Editing files",
       "mcp": "{{server}}: {{tool}}",
       "webSearch": "Web search: {{query}}",
+      "searchedWeb": "Searched the web: {{query}}",
       "webSearchAll": "Web search",
       "openPage": "Open {{url}}",
       "findInPage": "Find in {{url}}",

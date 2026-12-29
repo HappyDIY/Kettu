@@ -23,6 +23,7 @@ import { useEntryAnimation } from '../use-thread'
 import { NoticeEntry } from './basic'
 import { DrawnGallery } from './generated-images'
 import {
+  isWebSearchGroup,
   labelText,
   runLabels,
   runSummary,
@@ -155,6 +156,7 @@ const OpenedStep = memo(function OpenedStep({
   labels: Partial<ToolCallLabels>
   note?: string
   rail: boolean
+  revealSources: boolean
   /** Mounted after the run's first open, below the window, so it takes no entrance. */
   late: boolean
   /** A step just arrived after it, which its rail draws down to. */
@@ -343,7 +345,7 @@ export const RunGroup = memo(function RunGroup({
       }
     }
 
-    return { summary, parts, total, known, icons }
+    return { summary, parts, total, known, icons, webSearch: isWebSearchGroup(steps) }
   }, [snapshot, grouped])
 
   // A folded turn is over, whatever a call of it still says.
@@ -380,6 +382,7 @@ export const RunGroup = memo(function RunGroup({
     failedSteps.length > 0 &&
     failedSteps.every(({ step }) => step?.kind === 'tool' && step.drawn !== undefined)
 
+  const webGroup = !!computed?.webSearch && !fold
   const card = (index: number, folded: boolean, late = false) => {
     const item = snapshot.items[index]!
     if (item.kind === 'notice') {
@@ -413,6 +416,7 @@ export const RunGroup = memo(function RunGroup({
         labels={labels}
         note={toolNote(item.id)}
         rail={grouped}
+        revealSources={webGroup && !long}
         late={late}
         asked={asked.id === item.id ? asked.times : 0}
         leads={
@@ -524,6 +528,7 @@ export const RunGroup = memo(function RunGroup({
           'min-w-0',
           animation,
           opening && 'ks-run-opening',
+          webGroup && 'ks-web-group',
           drawing !== null && 'ks-drawn-run',
         )}
         label={label}
@@ -531,9 +536,10 @@ export const RunGroup = memo(function RunGroup({
         runningNote={runningNote || undefined}
         runningAnnouncement={labels.usingTools}
         ongoing={ongoing}
-        chevron="before"
+        chevron={webGroup ? 'after' : 'before'}
+        collapseFooter={!webGroup}
         labels={onlyDrawingsFailed ? drawnLabels : labels}
-        time={computed.known}
+        time={computed.known && !webGroup}
         duration={computed.summary.running ? undefined : computed.total}
         icons={computed.icons}
         trail={trail}

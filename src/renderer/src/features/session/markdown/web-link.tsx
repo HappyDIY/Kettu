@@ -326,6 +326,8 @@ function MenuPreview({
 interface WebLinkProps extends IconGapProps {
   url: string
   children?: ReactNode
+  /** A search result already has a title and only needs its site's icon. */
+  source?: boolean
   /** Keep the original written text instead of hiding the scheme or swapping in a page title. */
   preserveText?: boolean
   /** Whether pointing at it shows a card of its page; a row that says as much shows its address. */
@@ -347,8 +349,9 @@ export function WebLink(props: WebLinkProps) {
 function OuterWebLink({
   url,
   children,
+  source = false,
   preserveText = false,
-  preview = true,
+  preview = !source,
   confirm: Confirm,
   'data-icon-gap-start': iconGapStart,
   'data-icon-gap-end': iconGapEnd,
@@ -383,7 +386,7 @@ function OuterWebLink({
     link: pluginLink,
     failure: pluginFailure,
     matched: pluginMatched,
-  } = usePluginLink(url, link)
+  } = usePluginLink(url, link, !source)
   const webLinkPreviews = thread.webLinkPreviews ?? DEFAULT_SETTINGS.thread.webLinkPreviews
   // Ordinary public web links auto-render metadata cards; failures keep the plain link & tooltip.
   const webPreview = useWebPreview(
@@ -454,7 +457,12 @@ function OuterWebLink({
   )
   const text = (
     <InsideLink value>
-      {reference ? (
+      {source ? (
+        <>
+          <SiteTile url={url} inline={false} />
+          <span className="min-w-0 truncate">{label}</span>
+        </>
+      ) : reference ? (
         <ReferenceText reference={reference} bare={formatBare}>
           {label}
         </ReferenceText>
@@ -517,6 +525,7 @@ function OuterWebLink({
                 />
               )}
               <span className="min-w-0 [overflow-wrap:anywhere]">
+                {source && <span className="block font-medium">{label}</span>}
                 {primary === 'session'
                   ? t('link.opensInSession', { url })
                   : t('link.opensIn', { url, browser: browserName })}

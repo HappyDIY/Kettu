@@ -1,0 +1,81 @@
+/* Leave empty tracks at the end of a short row so a single source stays the same size. */
+.ks-web-sources {
+  --glide-fill-bg: var(--bg-hover);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 36 * var(--spacing)), 1fr));
+  gap: calc(var(--space-2) + var(--space-1) / 2) var(--space-2);
+  max-width: calc(4 * 40 * var(--spacing) + 3 * var(--space-2));
+  min-width: 0;
+}
+.ks-web-sources .thread-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: var(--control-height-sm);
+  padding: 0 var(--space-3) 0 var(--space-1);
+  border-radius: var(--control-height-sm);
+  background: var(--thread-chip);
+  color: var(--thread-quiet);
+  font-size: var(--text-small);
+  font-weight: var(--weight-normal);
+  & [data-kettu-slot='link-icon'] {
+    width: calc(4.5 * var(--spacing));
+    height: calc(4.5 * var(--spacing));
+  }
+  &:is(:hover, :focus-visible, [data-popup-open]) {
+    color: var(--thread-ink);
+  }
+  &:active {
+    color: var(--text-primary);
+  }
+}
+
+/* A web-only group keeps a single quiet rail and no per-row dots or raised cards. */
+.ks-thread .ks-web-group .ui-tcc-group__list {
+  background: linear-gradient(var(--thread-line), var(--thread-line)) no-repeat var(--ks-rail-x) 0 /
+    var(--hairline) 100%;
+}
+.ks-thread .ks-web-group .ui-tcc-group__list > .ui-tcc::before,
+.ks-thread .ks-web-group .ui-tcc-group__list > .ui-tcc > .ui-tcc__top::after,
+.ks-thread .ui-tcc.ks-web-step::after,
+.ks-thread .ks-web-step[data-status='success'] .ui-tcc__status {
+  display: none;
+}
+.ks-thread .ks-web-step .ui-tcc__sections {
+  border-top: none;
+  padding-block: 0 var(--space-2);
+}
+.ks-thread .ks-web-step .ui-tcc__main {
+  flex: 0 1 auto;
+}
+.ks-thread .ks-web-step .ui-tcc__name {
+  color: var(--thread-quiet);
+}
+.ks-thread .ks-web-step .ui-tcc__head:is(:hover, :focus-visible) .ui-tcc__name {
+  color: var(--thread-ink);
+}
+.ks-thread .ks-web-group .ui-tcc-group__stack .ui-tcc__icon,
+.ks-thread .ui-tcc.ks-web-step .ui-tcc__icon {
+  width: var(--space-4);
+  height: var(--space-4);
+  background: none;
+  box-shadow: none;
+  color: var(--thread-quiet);
+  & > svg {
+    width: 100%;
+    height: 100%;
+  }
+}
+.ks-thread :is(.ks-web-group, .ks-web-step) .ui-tcc__chevron {
+  opacity: 1;
+  width: var(--space-4);
+  height: var(--space-4);
+  transform: rotate(-90deg);
+}
+.ks-thread .ks-web-step[data-open] > .ui-tcc__top > .ui-tcc__head .ui-tcc__chevron,
+.ks-thread .ks-web-group[data-open] > .ui-tcc-group__top > .ui-tcc-group__head .ui-tcc__chevron {
+  transform: none;
+}

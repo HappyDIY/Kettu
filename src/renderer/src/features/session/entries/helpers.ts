@@ -7,6 +7,8 @@ import {
   entryMessageId,
   isDiffContentItem,
   toolContentItems,
+  type AnyToolContent,
+  type ContentRef,
   type DiffContentItem,
   type FormValues,
   type FromDevice,
@@ -251,6 +253,32 @@ export function groupLabel(steps: RunStep[]): string {
     .join(i18n.t('session:summary.separator'))
 }
 
+type WebSource = { type: 'ref'; ref: Extract<ContentRef, { kind: 'link' }> }
+const sourceCache = new WeakMap<ToolEntry['content'], readonly WebSource[] | null>()
+
+function isWebSource(item: AnyToolContent): item is WebSource {
+  if (item.type !== 'ref' || item.ref.kind !== 'link') return false
+  const url = URL.parse(item.ref.uri)
+  if (!url || url.username || url.password) return false
+  return url.protocol === 'https:' || url.protocol === 'http:'
+}
+
+/** Keep mixed output and non-web references in the normal tool body. */
+export function webSources(entry: ToolEntry): readonly WebSource[] | null {
+  if (entry.toolKind !== 'search' && entry.toolKind !== 'fetch') return null
+  const cached = sourceCache.get(entry.content)
+  if (cached !== undefined) return cached
+  const items = toolContentItems(entry)
+  if (!items.length) return null
+  const sources = items.every(isWebSource) ? items : null
+  sourceCache.set(entry.content, sources)
+  return sources
+}
+
+export function isWebSearchGroup(steps: RunStep[]): boolean {
+  return steps.length > 0 && steps.every((step) => step.kind === 'tool' && step.webSearch)
+}
+
 type Diff = DiffContentItem
 
 /** A step of a folded run, as its summary counts it. */
@@ -261,6 +289,7 @@ export type RunStep =
   | {
       kind: 'tool'
       toolKind: ToolKind
+      webSearch?: boolean
       status: ToolEntry['status']
       /** The files it touched: an edit's from its diffs, else its first location. */
       paths: string[]
@@ -286,6 +315,7 @@ export function toolStep(entry: ToolEntry): Extract<RunStep, { kind: 'tool' }> {
   const base = {
     kind: 'tool' as const,
     toolKind,
+    ...(toolKind === 'search' && webSources(entry) ? { webSearch: true } : {}),
     // A call can end before its picture is there, or bring none.
     status: drawing ? (DRAWING_STATUS[drawing.state] ?? entry.status) : entry.status,
     ...(drawing ? { drawn: drawnCount(entry) } : {}),
@@ -402,6 +432,9 @@ function partsOf(part: RunPart, units: Unit[]): Omit<SummaryPart, 'kind'>[] {
       return [{ text: description ?? i18n.t('session:summary.execute', { count: n }) }]
     }
     case 'search':
+      if (units.every(({ step }) => step.kind === 'tool' && step.webSearch)) {
+        return [{ text: i18n.t('session:summary.webSearch', { count: n }) }]
+      }
       return [{ text: i18n.t('session:summary.search', { count: n }) }]
     case 'fetch':
       return [{ text: i18n.t('session:summary.fetch', { count: n }) }]

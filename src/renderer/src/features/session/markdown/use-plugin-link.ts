@@ -34,10 +34,12 @@ export interface PluginLinkFailure {
 export function usePluginLink(
   url: string,
   anchor: RefObject<HTMLElement | null>,
+  enabled = true,
 ): { link: PluginLink | null; failure: PluginLinkFailure | null; matched: boolean } {
   const sessionId = useContext(SessionIdContext)
   const hostId = sessionId ? sessionHost(sessionId) : null
-  const found = useLinkMatch(hostId, url)
+  const match = useLinkMatch(hostId, url)
+  const found = enabled ? match : null
   const seen = useOnScreen(anchor, found !== null)
   const state = useLinkCard(hostId, found, url, seen)
   if (!found) return { link: null, failure: null, matched: false }

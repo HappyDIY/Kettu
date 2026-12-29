@@ -33,7 +33,7 @@ import { ToolCard } from '@renderer/features/slots/tool-slot'
 import { sshExecOfCall } from '../thread-items'
 import { FileAccessDoneBadge } from './file-access-entry'
 import { DrawingDetails, DrawnGallery } from './generated-images'
-import { thoughtTitle, toolLabel } from './helpers'
+import { thoughtTitle, toolLabel, webSources } from './helpers'
 import { MemoryStep } from './memory-entry'
 import { drawingOfEntry, drawnTiles, entryPictures, showsDrawn } from './row-pictures'
 import { RowThumbs } from './row-thumbs'
@@ -227,6 +227,7 @@ export function StepCard({
   labels,
   note,
   rail = false,
+  revealSources = false,
   status: ownStatus,
   startedAt,
   duration: ownDuration,
@@ -242,6 +243,8 @@ export function StepCard({
   labels: Partial<ToolCallLabels>
   note?: string
   rail?: boolean
+  /** A manually opened web search group reveals its sources on the first click. */
+  revealSources?: boolean
   icon: ReactNode
   /** Mounted after its run first opened, out of view, so it takes no part in the entrance. */
   late?: boolean
@@ -260,7 +263,9 @@ export function StepCard({
   const revealNonce = useFindRevealNonce(sessionId, entry.id)
   const card = useToolCard(sessionId, entry)
   const autoOpen =
-    shouldAutoExpandStep(entry, status, prefs) || (!!card && prefs.autoExpandTools !== 'none')
+    (revealSources && prefs.autoExpandTools === 'none') ||
+    shouldAutoExpandStep(entry, status, prefs) ||
+    (!!card && prefs.autoExpandTools !== 'none')
   const { open, opened, onOpenChange, opening } = useAutoExpand(
     autoOpen,
     expandPrefsKey(prefs),
@@ -338,6 +343,7 @@ export function StepCard({
     const label = toolLabel(entry, projectPath, entry.status === 'completed')
     const pictures = entryPictures(entry, projectPath)
     const hasBody = toolHasBody(entry, projectPath)
+    const sources = webSources(entry)
     const draws = showsDrawn(entry)
     // On its own, a step has its pictures right below it, open or not.
     const tiles = draws && !rail ? drawnTiles([entry], projectPath) : null
@@ -394,7 +400,14 @@ export function StepCard({
       <>
         <ToolStep
           {...facts}
-          className={cn(facts.className, draws && !rail && status === 'running' && 'ks-drawn-step')}
+          className={cn(
+            facts.className,
+            draws && !rail && status === 'running' && 'ks-drawn-step',
+            sources && 'ks-web-step',
+          )}
+          time={sources ? false : facts.time}
+          stickyHeader={!sources}
+          collapseFooter={!sources}
           kind={entry.toolKind}
           target={(label.verb && label.target) || undefined}
           note={note}

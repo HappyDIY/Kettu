@@ -271,17 +271,46 @@ function changedPaths(changes: readonly FileUpdateChange[]): ToolEntry['location
   return locations
 }
 
-function webSearchFacts(item: Item<'webSearch'>): Pick<ToolEntry, 'title' | 'toolKind'> {
+function webSearchFacts(item: Item<'webSearch'>, done: boolean): ToolChanges {
   const action = item.action
+  const content: ToolContent[] = []
+  let firstHost = ''
+  const addSource = (raw: unknown, title?: unknown) => {
+    if (typeof raw !== 'string') return
+    const url = URL.parse(raw)
+    if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:')) return
+    if (url.username || url.password) return
+    firstHost ||= url.hostname
+    const name = typeof title === 'string' ? title.trim() : ''
+    content.push({ type: 'ref', ref: { kind: 'link', uri: url.href, name: name || url.hostname } })
+  }
+  if (Array.isArray(item.results)) {
+    for (const result of item.results) {
+      if (!result || typeof result !== 'object' || Array.isArray(result)) continue
+      addSource(result.url, result.title)
+    }
+  }
+  if (!content.length && (action?.type === 'openPage' || action?.type === 'findInPage')) {
+    addSource(action.url)
+  }
+  // A later event without results must not erase sources already attached to this step.
+  const sources = content.length ? { content } : {}
   if (action?.type === 'openPage' && action.url) {
-    return { title: t('codex.tool.openPage', { url: action.url }), toolKind: 'fetch' }
+    return { ...sources, title: t('codex.tool.openPage', { url: action.url }), toolKind: 'fetch' }
   }
   if (action?.type === 'findInPage' && action.url) {
-    return { title: t('codex.tool.findInPage', { url: action.url }), toolKind: 'fetch' }
+    return { ...sources, title: t('codex.tool.findInPage', { url: action.url }), toolKind: 'fetch' }
   }
-  const query = item.query || (action?.type === 'search' ? (action.query ?? '') : '')
+  const search = action?.type === 'search' ? action : null
+  const queries = Array.isArray(search?.queries) ? search.queries.join(', ') : ''
+  const query = queries || search?.query || item.query
   return {
-    title: query ? t('codex.tool.webSearch', { query }) : t('codex.tool.webSearchAll'),
+    ...sources,
+    title: query
+      ? t(done && firstHost ? 'codex.tool.searchedWeb' : 'codex.tool.webSearch', { query })
+      : firstHost
+        ? t('codex.tool.webSearch', { query: firstHost })
+        : t('codex.tool.webSearchAll'),
     toolKind: 'search',
   }
 }
@@ -920,7 +949,7 @@ export class ThreadMapper {
       }
       case 'webSearch':
         this.tool(ctx, out, item.id, {
-          ...webSearchFacts(item),
+          ...webSearchFacts(item, done),
           status: done ? 'completed' : 'in_progress',
         })
         break

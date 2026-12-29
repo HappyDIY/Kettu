@@ -115,6 +115,7 @@ function sameRunStep(a: RunStep | null, b: RunStep | null): boolean {
   if (a.kind === 'tool' && b.kind === 'tool') {
     return (
       a.toolKind === b.toolKind &&
+      a.webSearch === b.webSearch &&
       a.status === b.status &&
       a.description === b.description &&
       a.label === b.label &&

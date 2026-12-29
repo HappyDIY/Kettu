@@ -24,6 +24,8 @@
     "execute_other": "Ran {{count}} commands",
     "search_one": "Searched once",
     "search_other": "Searched {{count}} times",
+    "webSearch_one": "Searched the web once",
+    "webSearch_other": "Searched the web {{count}} times",
     "fetch_one": "Fetched a page",
     "fetch_other": "Fetched {{count}} pages",
     "tool_one": "Used a tool",

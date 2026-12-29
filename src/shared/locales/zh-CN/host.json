@@ -1500,6 +1500,7 @@
       "editFiles": "修改文件",
       "mcp": "{{server}}：{{tool}}",
       "webSearch": "网页搜索：{{query}}",
+      "searchedWeb": "已搜索网页：{{query}}",
       "webSearchAll": "网页搜索",
       "openPage": "打开 {{url}}",
       "findInPage": "在 {{url}} 里查找",

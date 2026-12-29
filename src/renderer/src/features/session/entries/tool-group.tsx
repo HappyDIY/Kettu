@@ -6,7 +6,7 @@ import { cn } from '@renderer/lib/utils'
 import { useFindRevealGroupNonce } from '@renderer/stores/find'
 import { isFresh, useThreadsStore } from '@renderer/stores/threads'
 import { useEntryAnimation } from '../use-thread'
-import { groupLabel, toolStep } from './helpers'
+import { groupLabel, isWebSearchGroup, toolStep } from './helpers'
 import { RowThumbs } from './row-thumbs'
 import { StepCard, StepStub } from './tool-call'
 import { runPictures, stackedGlyphs, stepFacts, useToolCallLabels } from './tool-call-model'
@@ -38,7 +38,9 @@ export const ToolGroup = memo(function ToolGroup({
   )
   const tools = entries.flatMap((entry) => (entry?.kind === 'tool' ? [entry] : []))
   const pictures = useMemo(() => runPictures(entries, projectPath), [entries, projectPath])
-  const label = groupLabel(tools.map(toolStep))
+  const steps = tools.map(toolStep)
+  const webGroup = isWebSearchGroup(steps)
+  const label = groupLabel(steps)
   const prefs = useThreadExpandPrefs()
   const revealNonce = useFindRevealGroupNonce(sessionId, entryIds)
   const { open, opened, onOpenChange } = useAutoExpand(
@@ -48,10 +50,11 @@ export const ToolGroup = memo(function ToolGroup({
   )
   return (
     <ToolCallGroup
-      className={cn('min-w-0', animation)}
+      className={cn('min-w-0', animation, webGroup && 'ks-web-group')}
       label={label}
       runningLabel={label}
-      chevron="before"
+      chevron={webGroup ? 'after' : 'before'}
+      collapseFooter={!webGroup}
       labels={labels}
       time={false}
       icons={stackedGlyphs(sessionId, tools).map(({ id, glyph }) => ({
@@ -81,6 +84,7 @@ export const ToolGroup = memo(function ToolGroup({
             projectPath={projectPath}
             labels={labels}
             rail
+            revealSources={webGroup}
             leads={next !== undefined && isFresh(sessionId, next.id)}
           />
         )
