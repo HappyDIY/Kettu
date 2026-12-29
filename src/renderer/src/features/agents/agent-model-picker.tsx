@@ -85,8 +85,8 @@ import { useAgentDot } from '@renderer/components/agents/use-agent-dot'
 import { Spinner } from '@renderer/components/ui/spinner'
 import { SettingsGlyph } from '@renderer/features/account/avatar'
 import { harnessProblem } from '@renderer/features/agents/harness-problem'
-import { EffortAmbientGlow, EffortControl } from '@renderer/features/agents/effort-control'
-import { effortGlowRank } from '@renderer/features/agents/effort-rank'
+import { EffortControl, pickerEffortGlow } from '@renderer/features/agents/effort-control'
+import { EffortShortcuts } from '@renderer/features/agents/effort-shortcuts'
 import { ModelRefreshButton } from '@renderer/features/agents/model-refresh'
 import { effortUnavailableNote } from '@renderer/features/agents/effort-note'
 import { useMenuGateway } from '@renderer/features/agents/menu-gateway'
@@ -191,7 +191,6 @@ import { newestLimits } from '@renderer/lib/plan-readings'
 import { formatShortcut, isWeb } from '@renderer/lib/platform'
 import { useClock } from '@renderer/lib/use-now'
 import { usePlanReadingsWhen } from '@renderer/features/session/composer/use-agent-plan-limits'
-import { cn } from '@renderer/lib/utils'
 import {
   agentKey,
   checkAgentOptions,
@@ -816,6 +815,7 @@ export const AgentModelPicker = memo(function AgentModelPicker({
     scopeKey: currentPickScope,
   })
   const [curEffortVal, pickCurEffort] = useSelectPick(currentEffortOpt, currentOptionHandler, {
+    showPending: true,
     scopeKey: currentPickScope,
   })
   const curSelectPicks = useSelectPicks(currentOptionHandler, currentPickScope)
@@ -2487,9 +2487,21 @@ export const AgentModelPicker = memo(function AgentModelPicker({
         )
       : undefined
 
+  const canStep =
+    (surface === 'session' || surface === 'newSession') &&
+    onChangeOption &&
+    currentEffortOpt &&
+    currentEffortOpt.choices.length > 1 &&
+    !lockedNow(currentEffortOpt, running) &&
+    (!isOpen || (viewingCurrent && !reading && !cardBody))
   return (
     <AgentMarkHost.Provider value={hostId}>
-      <div data-composer-own className={cn('contents', className)}>
+      <EffortShortcuts
+        className={className}
+        dial={canStep ? currentDial : null}
+        onPick={pickCurEffort}
+        open={isOpen}
+      >
         <ModelPicker
           className="kettu-model-picker kettu-agent-picker"
           side={side}
@@ -2726,7 +2738,11 @@ export const AgentModelPicker = memo(function AgentModelPicker({
           onEffortChange={handleEffortChange}
           effortLabel={names.effort}
           effortHint={
-            isBotMode ? undefined : t('controls.effortHint', { shortcut: formatShortcut('Alt+E') })
+            isBotMode
+              ? undefined
+              : t(canStep ? 'controls.effortKeys' : 'controls.effortHint', {
+                  shortcut: formatShortcut('Alt+E'),
+                })
           }
           effortUnavailable={effortNote?.text}
           effortUnavailableHint={effortNote?.hint}
@@ -2771,21 +2787,9 @@ export const AgentModelPicker = memo(function AgentModelPicker({
               />
             ) : undefined
           }
-          ambientEffect={(() => {
-            if (
-              !effortGlow ||
-              isRolesView ||
-              reading ||
-              Boolean(cardBody) ||
-              effortUnsupported ||
-              shownEfforts.length === 0
-            ) {
-              return undefined
-            }
-            const idx = shownEfforts.findIndex((e) => e.id === (shownDial?.shown ?? ''))
-            const rank = effortGlowRank(idx >= 0 ? idx : shownEfforts.length - 1, shownEfforts)
-            return rank > 0 ? <EffortAmbientGlow rank={rank} /> : undefined
-          })()}
+          ambientEffect={
+            effortGlow && !cardBody ? pickerEffortGlow(shownEfforts, shownDial?.shown) : undefined
+          }
           selects={shownSelects}
           toggles={shownToggles}
           onToggle={(id, on) => {
@@ -2819,7 +2823,7 @@ export const AgentModelPicker = memo(function AgentModelPicker({
             recent: t('controls.recentModels'),
           }}
         />
-      </div>
+      </EffortShortcuts>
     </AgentMarkHost.Provider>
   )
 })

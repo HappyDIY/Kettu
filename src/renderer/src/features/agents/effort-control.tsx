@@ -51,7 +51,7 @@ import {
 } from '@renderer/lib/page-visibility'
 import { onThemeStyleChange } from '@renderer/lib/theme-style'
 import { prefersReducedMotion } from '@renderer/stores/settings'
-import { effortVisualRank, type EffortItem, type EffortRank } from './effort-rank'
+import { effortGlowRank, effortVisualRank, type EffortItem, type EffortRank } from './effort-rank'
 
 export type { EffortItem, EffortRank }
 
@@ -94,6 +94,12 @@ function isCoarsePointer(): boolean {
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(pointer: coarse)').matches
   )
+}
+
+export function pickerEffortGlow(levels: readonly EffortItem[], value: string | undefined) {
+  const index = levels.findIndex((level) => level.id === value)
+  const rank = effortGlowRank(index >= 0 ? index : levels.length - 1, levels)
+  return rank > 0 ? <EffortAmbientGlow rank={rank} /> : undefined
 }
 
 /** Ambient depth glow rendered inside ModelPicker's floor glow slot when enabled in Appearance settings. */

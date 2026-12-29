@@ -94,6 +94,7 @@
     "modeSwitchingShort": "正在切换…",
     "cancelModeSwitch": "取消",
     "selected": "已选择 {{label}}",
+    "effortKeys": "F1+1 降档 · F1+2 升档 · {{shortcut}} 循环",
     "effortHint": "强度越高，思考越久，消耗的套餐额度也越多 · {{shortcut}}",
     "effortUnsupported": "当前模型不支持",
     "effortUnsupportedHint": "当前模型不支持调整思考强度。",

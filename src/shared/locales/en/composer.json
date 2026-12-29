@@ -94,6 +94,7 @@
     "modeSwitchingShort": "Switching…",
     "cancelModeSwitch": "Cancel",
     "selected": "{{label}} selected",
+    "effortKeys": "F1+1 lower · F1+2 higher · {{shortcut}} cycle",
     "effortHint": "Higher thinks longer, uses more of your plan · {{shortcut}}",
     "effortUnsupported": "Not supported by this model",
     "effortUnsupportedHint": "This model does not support adjustable effort levels.",
