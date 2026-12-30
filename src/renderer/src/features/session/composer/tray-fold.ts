@@ -64,11 +64,13 @@ function stepHasEffect(tray: HTMLElement, step: number): boolean {
         null
       )
     case 2:
-      return tray.querySelector('.kettu-tray-speed__unit') !== null
+      return tray.querySelector('.kettu-tray-speed__unit, .kettu-tray-tokens__unit') !== null
     case 3:
       return tray.querySelector('.kettu-tray-link--host[data-remote], .k-slot-line') !== null
     case 4:
-      return tray.querySelector('.kettu-branch__lines, .kettu-branch__pr') !== null
+      return (
+        tray.querySelector('.kettu-branch__lines, .kettu-branch__pr, .kettu-tray-tokens') !== null
+      )
     case 5:
       return tray.querySelector('.kettu-tray-link--speed') !== null
     case 6:

@@ -356,6 +356,8 @@
         }
       }
     },
+    "sessionTokens": "本会话累计 {{tokens}} tokens",
+    "tokenUnit": "tok",
     "speed": {
       "title": "输出速度",
       "unit": "tok/s",

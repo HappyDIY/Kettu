@@ -361,6 +361,8 @@
         }
       }
     },
+    "sessionTokens": "Session total · {{tokens}} tokens",
+    "tokenUnit": "tok",
     "speed": {
       "title": "Output speed",
       "unit": "tok/s",

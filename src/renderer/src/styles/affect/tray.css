@@ -107,8 +107,8 @@
 }
 
 /* The session's tray. The local host is its mark alone; a remote one is named. Short of room it
-   folds, least needed first: the cache hit and the tokens used, the speed's unit, the remote host's name, the branch's
-   counts, the speed, the project's name and the source of the model named beside the context, the
+   folds, least needed first: the cache hit and context count, the meter units, the remote host's
+   name, the branch counts and session tokens, the speed, the project and model source, the
    plan's bar, then that model's effort and the end of a long name, and the plan and the context
    unless they are tight. Past that the project and the branch shrink. */
 .kettu-tray--fold > .kettu-tray__group:not(.kettu-tray__group--end) {
@@ -137,6 +137,8 @@
 .kettu-tray--fold[data-fold-1] :is(.kettu-tray-hit, .kettu-tray-context__used),
 .kettu-tray--fold[data-fold-1] .kettu-tray-link--meter:has(> .kettu-tray-hit:only-child),
 .kettu-tray--fold[data-fold-2] .kettu-tray-speed__unit,
+.kettu-tray--fold[data-fold-2] .kettu-tray-tokens__unit,
+.kettu-tray--fold[data-fold-4] .kettu-tray-tokens,
 .kettu-tray--fold[data-fold-4] .kettu-branch__lines,
 .kettu-tray--fold[data-fold-4] .kettu-branch__pr,
 .kettu-tray--fold[data-fold-5] .kettu-tray-link--speed,
@@ -211,6 +213,18 @@
   flex-shrink: 0;
   padding-inline: 6px;
   white-space: nowrap;
+}
+.kettu-tray-tokens {
+  --token-glow: rgb(from var(--control-on) r g b / 22%);
+  color: color-mix(in srgb, var(--control-on) 52%, var(--ink));
+  background: linear-gradient(110deg, var(--token-glow), var(--control-on-tint));
+}
+.kettu-tray-tokens > svg {
+  color: var(--control-on);
+  filter: drop-shadow(0 0 var(--space-1) currentColor);
+}
+.kettu-tray-tokens:is(:hover, :focus-visible) {
+  box-shadow: 0 0 var(--space-2) var(--token-glow);
 }
 .kettu-tray-speed__value {
   display: inline-flex;

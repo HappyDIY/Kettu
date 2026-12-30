@@ -38,6 +38,7 @@ import { AgentWorktreeTrayTag, WorktreeTrayTag } from '../worktree/worktree-tag'
 import { TrayStyles } from './affect-styles'
 import { SessionPlace } from './session-place'
 import { SpeedButton } from './speed'
+import { TokenMeter } from './token-meter'
 import { useTrayFold } from './tray-fold'
 import { useSessionPlace } from './use-session-place'
 import { useAgentNewestLimits, useComposerProviderLimits } from './use-agent-plan-limits'
@@ -189,6 +190,7 @@ const ComposerMeters = memo(function ComposerMeters(foot: ComposerFootProps) {
   return (
     <span className="kettu-tray__group kettu-tray__group--end">
       <StatusSlot hostId={foot.hostId} sessionId={foot.sessionId} />
+      {read.usage?.tokens && <TokenMeter totals={read.usage.tokens} />}
       <SpeedButton {...speedOf(read)} />
       <CacheButton {...cacheOf(read, foot)} />
       <RanTag ran={foot.ran} />
