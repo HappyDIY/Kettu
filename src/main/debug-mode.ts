@@ -127,7 +127,8 @@ export function hostInspector(name: string, url: string | null): void {
 }
 
 // One-shot flags that belong only to the initial launch (login start, safe theme, installer, macOS PSN).
-const ONE_SHOT_FLAGS = /^(--(?:updated|safe-theme|safe-mode|squirrel-[a-z-]+)(=|$)|-psn_)/i
+const ONE_SHOT_FLAGS =
+  /^(--(?:updated|safe-theme|safe-mode|bundled|kettu-snapshot|kettu-paused|squirrel-[a-z-]+)(=|$)|-psn_)/i
 
 // Persistent switches that take a following argument when written as `--flag value` instead of
 // `--flag=value`. Keeping them paired avoids stripping their value while still dropping one-shot

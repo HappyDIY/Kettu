@@ -29,6 +29,7 @@ export interface MenuDeps {
   /** 读取当前自定义快捷键覆写表，用于动态同步 macOS 菜单加速器。 */
   shortcuts?(): CustomShortcutOverrides
   enterThemeSafeMode?(): void
+  rollbackLocalRelease?(): void
   /** Reloads the target main window without restarting background hosts. */
   reloadWindow?(window: BrowserWindow | null): void
   /** Restarts Kettu through the main quit/restart flow. */
@@ -325,6 +326,9 @@ export function installMenu(deps: MenuDeps): void {
       role: 'help',
       label: t('menu.help'),
       submenu: [
+        ...(deps.rollbackLocalRelease
+          ? [{ label: t('menu.rollbackLocalRelease'), click: deps.rollbackLocalRelease }]
+          : []),
         ...(deps.enterThemeSafeMode
           ? [
               {

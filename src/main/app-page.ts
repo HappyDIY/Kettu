@@ -79,9 +79,11 @@ export function isForeignAppRequest(
 /** Serves the scheme on the session, for the app's own page alone. */
 export function serveAppPage(
   session: Session,
-  root: string,
+  root: string | (() => string),
   isOwnPage: (url: string | undefined) => boolean,
 ): void {
-  session.protocol.handle(APP_SCHEME, (request) => respondAppFile(request, root))
+  session.protocol.handle(APP_SCHEME, (request) =>
+    respondAppFile(request, typeof root === 'string' ? root : root()),
+  )
   refuseRequests(session, (details) => isForeignAppRequest(details, isOwnPage))
 }

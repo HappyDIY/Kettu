@@ -87,6 +87,9 @@ On macOS the Dynamic Island runs a native helper, `kettu-island`, written in Swi
 | Command                                               | What it does                                         |
 | ----------------------------------------------------- | ---------------------------------------------------- |
 | `pnpm dev`                                            | Start the app in development mode with hot reload    |
+| `pnpm dev:watch`                                      | Also rebuild preload and restart on main changes     |
+| `pnpm release:local`                                  | Build a private, checkout-bound unpacked app         |
+| `pnpm release:watch`                                  | Build local snapshots for that app                   |
 | `pnpm dev:web`                                        | Serve the web client with hot reload                 |
 | `pnpm test`                                           | Run the core tests                                   |
 | `pnpm lint` / `pnpm typecheck` / `pnpm format`        | Lint, type-check and format the code                 |
@@ -94,7 +97,25 @@ On macOS the Dynamic Island runs a native helper, `kettu-island`, written in Swi
 | `pnpm package`                                        | Build an unpacked app into `dist/` for local testing |
 | `pnpm dist:mac` / `pnpm dist:win` / `pnpm dist:linux` | Build installers for each platform                   |
 
-Packaging on macOS also needs Xcode 26 or later, whose `actool` compiles the app icon.
+Packaging on macOS uses Xcode 26 or later to compile the app icon. When the Command Line Tools have no `actool`, `pnpm release:local` uses the repository's PNG icon.
+
+### Reloading local changes
+
+`pnpm dev:watch` adds electron-vite's `--watch` to the normal development command. React and CSS use HMR. A preload change reloads the page. A main or bundled host change restarts Electron, which can interrupt agents and terminals. Run the agent editing Kettu in a separate instance. The standalone artifact viewers still build once at startup.
+
+For a private production build, run `pnpm release:local` once and open the unpacked app in `dist/`. For an installer, use `pnpm release:local dist:mac`, `pnpm release:local dist:win` or `pnpm release:local dist:linux` on the target platform instead. Then leave `pnpm release:watch` running in this checkout. Each new local package gets a fresh history and takes over the next watcher. Restart the watcher after repackaging.
+
+**Use only a trusted private checkout.** This package runs code from the checkout with the app's privileges and uses the installed app's profile by default. Keep the checkout, its dependencies and `dist/local-release/` in place. Do not distribute this package. Regular packages and CI releases have no checkout binding. A different Electron runtime, dependencies, native helpers or bootstrap code require rebuilding the local package.
+
+The watcher builds production files in a staging directory and publishes only completed snapshots. The app waits for agents, terminals and unsaved editors to clear. It reloads the main windows when the host, preload and viewers match. Other changes restart the app through the regular quit flow. Auxiliary windows and the hosted web files pick up a renderer-only update on the next full restart. Stopping the watcher stops new builds. The last accepted snapshot stays active.
+
+### Recovering a local release
+
+A snapshot becomes current after the main window shows the app without an error boundary for five seconds. A failed page reload restores the earlier renderer. If startup ends before confirmation, the next launch skips that snapshot. A restart can include a short handoff from the installed entry to the selected snapshot.
+
+On macOS choose **Help → Restart with Previous Local Build (Safe Mode)**. On any platform, quit completely and launch the executable with `--safe-mode` to roll back and pause watching for this run. For example, run `open -a Kettu --args --safe-mode` on macOS, `Kettu.exe --safe-mode` on Windows or `./Kettu-x64.AppImage --safe-mode` on Linux. A normal restart resumes watching and skips the rejected build. Use `--bundled` to bypass local snapshots and their history for one launch, or `--safe-theme` for just the built-in theme. Rollback restores code only. It does not undo database migrations, settings changes or file edits.
+
+### Daemon and web client
 
 `pnpm build` also builds the daemon into `out/daemon/`: the `kettu` CLI and the hosts it runs under Node.js, without Electron. Give it a data folder of its own and run it in the foreground, such as `KETTU_DAEMON_DATA=/tmp/kettu-daemon node out/daemon/main.cjs run`; `status` with the same folder asks the running daemon, `direct` shows the port and the addresses devices connect to directly, which `direct port`, `direct listen`, `direct add` and `direct remove` change, `terminal` says whether devices may use the terminal, which `terminal on` and `terminal off` change, and `KETTU_FAKE_AGENT=tools/fake-agent/main.ts` adds the Fake agent. `kettu service install` sets up a real system service, so never run it on a contributor's computer.
 

@@ -191,6 +191,7 @@ import { Reports } from './report'
 import { createStorageCleanupService } from './storage-cleanup'
 import { MediaGrants, mediaScheme, serveMedia } from './media'
 import { liveContents } from './live-contents'
+import { localRelease } from './local-release'
 import { createLogger } from './log'
 import { installMenu, syncAlwaysOnTopMenu } from './menu'
 import { applyLoginItemChange, loginStart, syncLoginItemOnStartup } from './login-item'
@@ -426,6 +427,7 @@ async function openWindowOverAppScheme(appState: AppStateStore): Promise<void> {
 }
 
 async function start(): Promise<void> {
+  if (localRelease && (await localRelease.redirect())) return
   const userDataPath = app.getPath('userData')
   const themesDir = join(userDataPath, 'themes')
   const themeTweaksDir = join(userDataPath, 'theme-tweaks')
@@ -509,7 +511,11 @@ async function start(): Promise<void> {
   const windowHangs = createWindowHangWatch(app.commandLine.hasSwitch('remote-debugging-port'))
   const [settings, windowState, appState, themeFolder, themeSources, pluginThemes] = await loading
   if (isBuiltRenderer) {
-    serveAppPage(session.defaultSession, rendererRoot, (url) => rendererPage(url) === 'index')
+    serveAppPage(
+      session.defaultSession,
+      () => localRelease?.renderer ?? rendererRoot,
+      (url) => rendererPage(url) === 'index',
+    )
   }
   const windowPageReady = openWindowOverAppScheme(appState)
   const themeTweaks = await readThemeTweaksFolder(
@@ -3317,6 +3323,9 @@ async function start(): Promise<void> {
     },
     restart: () => restartApp(),
     reportProblem: () => sendCommand({ kind: 'report-problem' }),
+    rollbackLocalRelease: localRelease
+      ? localRelease.rollback.bind(localRelease, quitFlow)
+      : undefined,
     enterThemeSafeMode,
   }
   reloadAppWindow = (target) => reloadMainWindow(target, (win) => browserViews.hideWindow(win))
@@ -3878,6 +3887,9 @@ async function start(): Promise<void> {
   watchPresence((present) => remoteHost.setPresent(present))
   await windowPageReady
   const window = createMainWindow(start)
+  void localRelease?.follow(window, quitFlow, reloadAppWindow).catch((error: unknown) => {
+    log.error('Stopped watching local releases', error)
+  })
   let shortcutSyncScheduled = false
   let hiddenShortcutSyncTimer: ReturnType<typeof setTimeout> | null = null
   const scheduleShortcutSync = (): void => {

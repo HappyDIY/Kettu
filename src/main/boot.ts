@@ -4,6 +4,7 @@
 import { createRequire } from 'node:module'
 import { app } from 'electron'
 import { compileCacheFor, removeOldCompileCaches, startCompileCache } from './compile-cache'
+import { runningSnapshot, snapshotPath } from './local-release-path'
 import { stayRunningWithoutMemory } from './process-control'
 
 const CLEANUP_DELAY_MS = 60_000
@@ -19,4 +20,5 @@ if (app.isPackaged) {
   ).unref()
 }
 
-createRequire(__filename)('./app.js')
+const snapshot = runningSnapshot()
+createRequire(__filename)(snapshot ? snapshotPath(snapshot, 'main', 'app.js') : './app.js')

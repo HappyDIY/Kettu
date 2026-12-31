@@ -175,6 +175,11 @@ export class QuitFlow {
     return this.committed || this.phase === 'done'
   }
 
+  /** A background reload must never replace a window showing a quit or close prompt. */
+  get canReload(): boolean {
+    return this.phase === 'idle' && !this.askingClose && !this.systemShuttingDown
+  }
+
   /** Whether the app stays without windows, as the setting or the user's answer to a quit says. */
   get staysInBackground(): boolean {
     return closeBehavior(this.deps.settings(), this.background) !== 'quit'

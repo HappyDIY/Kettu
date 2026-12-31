@@ -16,6 +16,13 @@ import { themeIcons } from './tools/build/theme-icons'
 import { thirdPartyNotices } from './tools/build/third-party-notices'
 
 const sharedAlias = { '@shared': resolve('src/shared') }
+// Only an explicitly local package trusts snapshots from this checkout. Never read a
+// directory or development server URL from the installed app's environment.
+const localRelease = process.env.KETTU_LOCAL_RELEASE_ID
+const localRoot =
+  localRelease && /^[a-f0-9]{32}$/.test(localRelease)
+    ? resolve('dist', 'local-release', localRelease)
+    : null
 const notices = thirdPartyNotices(resolve('.'))
 const runtime = (): ReturnType<typeof pageRuntime> =>
   pageRuntime(resolve('src/shared/artifact-runtime/runtime.ts'))
@@ -112,6 +119,7 @@ const PAGES = {
 
 export default defineConfig({
   main: {
+    define: { __KETTU_LOCAL_ROOT__: JSON.stringify(localRoot) },
     resolve: { alias: sharedAlias },
     plugins: [ssh2PureJs(), csstreeInlineData(), notices(), runtime(), asciiSources()],
     build: {

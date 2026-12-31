@@ -65,6 +65,7 @@
     "bringAllToFront": "Bring All to Front",
     "help": "Help",
     "safeTheme": "Use Built-in Theme (Safe Mode)",
+    "rollbackLocalRelease": "Restart with Previous Local Build (Safe Mode)",
     "reportProblem": "Report a Problem…"
   },
   "dialogs": {
