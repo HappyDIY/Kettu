@@ -861,7 +861,7 @@ describe('computeSessionRevealPlan', () => {
       updatedAt: 500,
     })
 
-    // In activity mode, drafting s5's sub-session lifts s5 into view and shifts s4 past rowsShown.
+    // A child draft keeps s5 visible without displacing s4.
     const draftedChild = new Set(['child-of-s5'])
     const revealDraftedChild = computeSessionRevealPlan({
       sessionId: 'child-of-s5',
@@ -872,13 +872,13 @@ describe('computeSessionRevealPlan', () => {
     expect(revealDraftedChild.ok && revealDraftedChild.showAllRowsKey).toBeNull()
     expect(revealDraftedChild.ok && revealDraftedChild.expandParentIds).toEqual(['s5'])
 
-    const revealShiftedRow = computeSessionRevealPlan({
+    const revealUnshiftedRow = computeSessionRevealPlan({
       sessionId: 's4',
       sessionsById,
       projects: [activityProject],
       draftedIds: draftedChild,
     })
-    expect(revealShiftedRow.ok && revealShiftedRow.showAllRowsKey).toBe('/workspace/alpha')
+    expect(revealUnshiftedRow.ok && revealUnshiftedRow.showAllRowsKey).toBeNull()
 
     // In custom sort mode, s5 stays visible via rowInSight (showAllRowsKey: null) without
     // displacing s4 from index 4.

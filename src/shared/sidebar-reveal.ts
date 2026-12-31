@@ -115,8 +115,7 @@ export interface SidebarRevealInput {
   /** Flat arrangement: no host headings; every shown host's pins sit together above the projects. */
   flat?: boolean
   /**
-   * Session IDs holding unsent composer drafts: drafted rows stay visible past `rowsShown` and
-   * sort below project-pinned rows in non-`custom` modes.
+   * Session IDs holding unsent composer drafts: drafted rows stay visible past `rowsShown`.
    */
   draftedIds?: ReadonlySet<string>
   /** Hosts currently offline (`away`); used when checking live status filter matches. */
@@ -505,7 +504,8 @@ function prioritizeDraftSortableRows(
   draftedRowIds: ReadonlySet<string>,
   sortMode: Project['sessionSort'] | undefined,
 ): SortableSidebarRow[] {
-  if (sortMode === 'custom' || draftedRowIds.size === 0 || rows.length < 2) return rows
+  if (sortMode === 'activity' || sortMode === 'custom') return rows
+  if (draftedRowIds.size === 0 || rows.length < 2) return rows
   const pinned: SortableSidebarRow[] = []
   const drafted: SortableSidebarRow[] = []
   const rest: SortableSidebarRow[] = []

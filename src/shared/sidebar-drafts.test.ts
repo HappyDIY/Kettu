@@ -788,7 +788,8 @@ describe('prioritizeDraftRows', () => {
     ]
     const drafted = new Set(['d1', 'd2', 'p2'])
 
-    for (const sortMode of ['activity', 'created', 'name'] as const) {
+    expect(prioritizeDraftRows(rows, drafted, { sortMode: 'activity' })).toEqual(rows)
+    for (const sortMode of ['created', 'name'] as const) {
       expect(prioritizeDraftRows(rows, drafted, { sortMode }).map((row) => row.id)).toEqual([
         'p1',
         'p2',
@@ -844,7 +845,7 @@ describe('prioritizeDraftRows', () => {
     ]
 
     const drafted = new Set(['child-draft', 'origin-s', 'step-round-1', 'archived-draft'])
-    expect(prioritizeDraftRows(rows, drafted, { sortMode: 'activity' }).map((r) => r.id)).toEqual([
+    expect(prioritizeDraftRows(rows, drafted, { sortMode: 'created' }).map((r) => r.id)).toEqual([
       'parent',
       'task-origin',
       'task-step',
@@ -1015,7 +1016,7 @@ describe('composition with collapsed project headers and visibleOrder (#4018)', 
     expect(countDraftedRows(rows, new Set(['active-draft', 'idle-draft']))).toBe(2)
   })
 
-  it('keeps collectVisibleSidebarOrder aligned with prioritized draft order in open folders and empty when collapsed', () => {
+  it('keeps collectVisibleSidebarOrder aligned with activity order in open folders and empty when collapsed', () => {
     const project = makeProject({ path: '/work/a', sessionSort: 'activity' })
     const rawRows: FullRow[] = [
       sessionRow(makeNode({ id: 'p1', pinnedAt: 10, pinScope: 'project', status: 'running' })),
@@ -1027,7 +1028,6 @@ describe('composition with collapsed project headers and visibleOrder (#4018)', 
     const drafted = new Set(['d-run', 'd-idle'])
     const prioritized = prioritizeDraftRows(rawRows, drafted, { sortMode: 'activity' })
 
-    // Open project: pinned -> drafted -> non-drafted.
     expect(
       collectVisibleSidebarOrder<Project, FullNode, FullRow>(
         { main: { kind: 'launch' }, collapsedProjects: {}, expandedParents: {} },
@@ -1040,7 +1040,7 @@ describe('composition with collapsed project headers and visibleOrder (#4018)', 
           isTaskExpanded: () => false,
         },
       ),
-    ).toEqual(['p1', 'd-run', 'd-idle', 'u-run', 'u-idle'])
+    ).toEqual(['p1', 'u-run', 'u-idle', 'd-run', 'd-idle'])
 
     // Collapsed project: all rows fold away completely.
     expect(

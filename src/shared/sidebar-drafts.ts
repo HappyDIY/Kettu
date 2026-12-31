@@ -584,8 +584,7 @@ export function draftedIdsKeyForRows(
 
 /**
  * Places rows holding unsent composer drafts immediately below project-pinned rows while
- * preserving the relative order within each bucket. Skipped in `custom` sort mode so user-defined
- * drag-sort ordering is never overridden.
+ * preserving custom order and activity order.
  */
 export function prioritizeDraftRows<
   TNode extends DraftableSessionNode,
@@ -595,9 +594,8 @@ export function prioritizeDraftRows<
   draftedIds?: ReadonlySet<string>,
   options?: { sortMode?: PinnedSessionSortMode },
 ): TRow[] {
-  if (options?.sortMode === 'custom' || !draftedIds || draftedIds.size === 0 || rows.length < 2) {
-    return [...rows]
-  }
+  if (options?.sortMode === 'activity' || options?.sortMode === 'custom') return [...rows]
+  if (!draftedIds || draftedIds.size === 0 || rows.length < 2) return [...rows]
   const pinned: TRow[] = []
   const drafted: TRow[] = []
   const rest: TRow[] = []
