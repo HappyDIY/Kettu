@@ -891,8 +891,7 @@ export interface SessionOptions {
   /**
    * Suppresses a harness's own native computer-use feature/plugins (such as Codex's
    * `features.computer_use` and bundled `unified-computer-use@openai-bundled` / `mcp__cua_repl`):
-   * set when Computer use is off or the session requires Kettu's policy-guarded
-   * `computer_*` MCP tools.
+   * local interactive Codex sessions keep their own settings for the shared browser runtime.
    */
   disableNativeComputerUse?: boolean
   /**

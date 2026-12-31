@@ -45979,7 +45979,7 @@ describe('Pi fork branch leaf and image steer requeue (#5980, #5981)', () => {
     await sessions.shutdown()
   })
 
-  it('respects the Computer use switch for Codex with and without Kettu MCP', async () => {
+  it('keeps native Codex browser and computer use independent of the Kettu switch', async () => {
     let computerUseEnabled = false
     let attachKettuMcp = false
     const seen: SessionOptions[] = []
@@ -46052,9 +46052,9 @@ describe('Pi fork branch leaf and image steer requeue (#5980, #5981)', () => {
     )
     await sessions.load()
 
-    // 1. computerUse.enabled = false (even without Kettu MCP) -> disableNativeComputerUse: true.
+    // Turning off Kettu tools must leave the shared Codex runtime alone.
     await sessions.create({ agentId: 'codex', projectPath: '/repo' })
-    expect(seen[0]?.disableNativeComputerUse).toBe(true)
+    expect(seen[0]?.disableNativeComputerUse).toBeUndefined()
 
     // Kettu MCP still supplies other tools alongside native Codex Computer use.
     computerUseEnabled = true
@@ -46062,7 +46062,7 @@ describe('Pi fork branch leaf and image steer requeue (#5980, #5981)', () => {
     await sessions.create({ agentId: 'codex', projectPath: '/repo' })
     expect(seen[1]?.disableNativeComputerUse).toBeUndefined()
 
-    // 3. computerUse.enabled = true without Kettu MCP attached -> native flag not forced off.
+    // The same applies without Kettu MCP.
     attachKettuMcp = false
     await sessions.create({ agentId: 'codex', projectPath: '/repo' })
     expect(seen[2]?.disableNativeComputerUse).toBeUndefined()

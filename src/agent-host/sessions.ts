@@ -11567,11 +11567,11 @@ export class SessionManager {
       }
     }
     const computerUseEnabled = this.deps.computerUseEnabled?.()
+    // Disabling cua_repl would also disable browser automation in interactive Codex sessions.
     const disableNativeComputerUse =
-      computerUseEnabled === false ||
-      (computerUseEnabled === true &&
-        (reached || harness === 'codex') &&
-        !this.usesNativeComputerUse(sessionId, record))
+      harness === 'codex'
+        ? !this.usesNativeComputerUse(sessionId, record)
+        : computerUseEnabled === false || (computerUseEnabled === true && reached)
     const disableDefaultModeRequestUserInput = shouldDisableDefaultModeRequestUserInput(record)
     const liveForPerms = this.live.get(sessionId)
     const enforcePermissions =
