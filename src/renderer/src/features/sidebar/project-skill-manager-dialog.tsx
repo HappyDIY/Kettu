@@ -173,6 +173,7 @@ export default function ProjectSkillManagerDialog() {
     <Dialog
       open
       protected
+      surface="install"
       onOpenChange={(open) => {
         if (!open) close()
       }}

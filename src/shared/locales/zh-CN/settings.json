@@ -79,6 +79,7 @@
       "retry": "重试",
       "states": {
         "unsupported": "需要搭载 Apple 芯片并运行 macOS 14 或更高版本的 Mac。",
+        "error": "朗读失败。",
         "off": "已关闭",
         "missing": "从 Hugging Face 下载缺少的模型文件后，即可离线朗读。",
         "preparing": "正在检查本地模型…",

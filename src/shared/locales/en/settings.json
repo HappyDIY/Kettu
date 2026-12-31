@@ -80,6 +80,7 @@
       "retry": "Retry",
       "states": {
         "unsupported": "Requires an Apple silicon Mac with macOS 14 or later.",
+        "error": "Speech playback failed.",
         "off": "Off",
         "missing": "Download the remaining model files from Hugging Face to read aloud offline.",
         "preparing": "Checking local model files…",
